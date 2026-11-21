@@ -1,0 +1,156 @@
+# syntax = docker/dockerfile:1.2
+# -----------------------------------------------------------------------------
+# Patched-PHP "hybrid" image for the Fleetbase API (application / queue / scheduler)
+#
+# Built 2026-11-21 for the PHP security advisory of 2026-11-19
+# (CVE-2026-129289, -129474, -115560, -126714, -129481, -129496, -129182).
+# Live tag: futurelimo/fleetbase-api:php8.2.36
+#
+# Why "hybrid": the PHP runtime comes from the patched FrankenPHP base, but the
+# whole /fleetbase app tree (vendor/, config/, composer.lock, .fleetbase-id, ...)
+# is copied verbatim from the previously running image instead of running
+# `composer install` from api/. This keeps production code byte-identical.
+#
+# Requirements:
+#   - The source image (ARG APP_SOURCE below) must exist locally
+#     (rollbacks: futurelimo/fleetbase-api:pre-advisory-3a81bf, :scheduler-4afefb29).
+#     For the NEXT PHP patch, point it at the image currently running.
+#   - Only ./Caddyfile is read from the build context. Use a minimal context so
+#     docker/database/mysql (~1GB) and api/.env are not sent to the daemon, e.g.:
+#       ctx=$(mktemp -d) && cp Caddyfile docker/Dockerfile.php-patched "$ctx"/
+#       DOCKER_BUILDKIT=0 docker build -f "$ctx"/Dockerfile.php-patched \
+#         --target app-release -t futurelimo/fleetbase-api:php<version> "$ctx"
+#     (buildx is not installed on this host, hence DOCKER_BUILDKIT=0.)
+#   - Use --target app-release. The `app` target in docker/Dockerfile wraps the
+#     server in ssm-parent (AWS SSM), which this deployment does not use.
+#   - Xdebug is intentionally NOT installed; the build fails if it appears.
+# -----------------------------------------------------------------------------
+
+# Image whose /fleetbase tree is copied verbatim (override with --build-arg APP_SOURCE=...)
+ARG APP_SOURCE=futurelimo/fleetbase-api:pre-advisory-3a81bf
+FROM ${APP_SOURCE} AS app_source
+
+# Base stage (patched PHP)
+FROM dunglas/frankenphp:1.13-php8.2.36-bookworm AS base
+
+# Install packages
+RUN apt-get update && apt-get install -y git bind9-utils mycli nodejs npm nano uuid-runtime \
+  && mkdir -p /root/.ssh \
+  && ssh-keyscan github.com >> /root/.ssh/known_hosts
+
+# Install PHP Extensions
+RUN install-php-extensions \
+  pdo_mysql \
+  gd \
+  bcmath \
+  redis \
+  intl \
+  zip \
+  gmp \
+  apcu \
+  opcache \
+  memcached \
+  imagick \
+  # geos \
+  sockets \
+  pcntl \
+  @composer
+
+# Install build dependencies for GEOS
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends \
+       pkg-config \
+       libgeos-dev \
+       libgeos++-dev \
+       autoconf \
+       build-essential \
+       unzip \
+    && rm -rf /var/lib/apt/lists/*
+
+# Download, extract, compile, and enable the php-geos extension
+RUN curl -fsSL -o php-geos.zip \
+      https://github.com/libgeos/php-geos/archive/dfe1ab17b0f155cc315bc13c75689371676e02e1.zip \
+    && unzip php-geos.zip \
+    && rm php-geos.zip \
+    && cd php-geos-* \
+    && ./autogen.sh \
+    && ./configure \
+    && make -j"$(nproc)" install \
+    && docker-php-ext-enable geos \
+    && cd .. \
+    && rm -rf php-geos-*
+
+# Update PHP configurations
+RUN sed -e 's/^expose_php.*/expose_php = Off/' "$PHP_INI_DIR/php.ini-production" > "$PHP_INI_DIR/php.ini" \
+  && sed -i -e 's/^upload_max_filesize.*/upload_max_filesize = 600M/' -e 's/^post_max_size.*/post_max_size = 0/' \
+  -e 's/^memory_limit.*/memory_limit = 600M/' "$PHP_INI_DIR/php.ini"
+
+# Install global node modules
+RUN npm install -g chokidar pnpm ember-cli npm-cli-login
+
+# Install ssm-parent
+COPY --from=ghcr.io/springload/ssm-parent:1.8 /usr/bin/ssm-parent /sbin/ssm-parent
+
+# Create the pnpm directory and set the PNPM_HOME environment variable
+RUN mkdir -p ~/.pnpm
+ENV PNPM_HOME=/root/.pnpm
+
+# Add the pnpm global bin to the PATH
+ENV PATH=/root/.pnpm/bin:$PATH
+
+# Set some build ENV variables
+ENV LOG_CHANNEL=stdout
+ENV CACHE_DRIVER=null
+ENV BROADCAST_DRIVER=socketcluster
+ENV QUEUE_CONNECTION=redis
+ENV CADDYFILE_PATH=/fleetbase/Caddyfile
+ENV CONSOLE_PATH=/fleetbase/console
+ENV OCTANE_SERVER=frankenphp
+ENV FLEETBASE_VERSION=0.7.41
+
+# Set environment
+ARG ENVIRONMENT=production
+ENV APP_ENV=$ENVIRONMENT
+
+# Setup github auth
+ARG GITHUB_AUTH_KEY
+
+# Copy Caddyfile
+COPY --chown=www-data:www-data ./Caddyfile $CADDYFILE_PATH
+
+# Create /fleetbase directory and set correct permissions
+RUN mkdir -p /fleetbase/api && mkdir -p /fleetbase/console && chown -R www-data:www-data /fleetbase
+
+# Generate and store a UUID in .fleetbase-id
+RUN uuidgen > /fleetbase/api/.fleetbase-id
+
+# Export the same ID as an environment variable for use in the container
+RUN export FLEETBASE_INSTANCE_ID=$(cat /fleetbase/api/.fleetbase-id) && \
+    echo "FLEETBASE_INSTANCE_ID=$FLEETBASE_INSTANCE_ID" >> /etc/environment
+
+# Set working directory
+WORKDIR /fleetbase/api
+
+# If GITHUB_AUTH_KEY is provided, create auth.json with it
+RUN if [ -n "$GITHUB_AUTH_KEY" ]; then echo "{\"github-oauth\": {\"github.com\": \"$GITHUB_AUTH_KEY\"}}" > auth.json; fi
+
+# Prepare composer cache directory
+RUN mkdir -p /var/www/.cache/composer && chown -R www-data:www-data /var/www/.cache/composer
+
+# ---- Step B hybrid: patched PHP runtime + the exact app tree from the running image ----
+# Do NOT composer install from the repo: the running image (3a81bf929114, Fleetbase 0.7.69)
+# has a newer composer.lock/vendor than api/ in git. Copy it verbatim instead.
+ENV FLEETBASE_VERSION=0.7.69
+COPY --from=app_source /fleetbase /fleetbase
+# Keep the same instance id as production
+COPY --from=app_source /etc/environment /etc/environment
+COPY --from=app_source /usr/local/bin/go-crond /usr/local/bin/go-crond
+RUN mkdir -p /root/.composer \
+ && ! php -m | grep -qi xdebug \
+ && php -r 'exit(version_compare(PHP_VERSION, "8.2.36", ">=") ? 0 : 1);'
+WORKDIR /fleetbase/api
+
+# Same runtime contract as the running image (app-release stage, no ssm-parent)
+FROM base AS app-release
+ENTRYPOINT ["docker-php-entrypoint"]
+CMD ["sh", "-c", "php artisan octane:frankenphp --max-requests=1000 --port=8000 --host=0.0.0.0"]
