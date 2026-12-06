@@ -135,7 +135,7 @@ class GoogleCalendarService
 
         $pickupTimeFormatted = 'N/A';
         try {
-            $start = Carbon::parse($startRaw)->shiftTimezone('America/New_York');
+            $start = Carbon::parse($startRaw, 'UTC')->setTimezone('America/New_York');
             $pickupTimeFormatted = $start->format('Y-m-d H:i:s T');
         } catch (\Throwable $e) {
             // fallback
@@ -172,7 +172,7 @@ class GoogleCalendarService
             ?? now();
             
         try {
-            $start = Carbon::parse($startRaw)->shiftTimezone('America/New_York');
+            $start = Carbon::parse($startRaw, 'UTC')->setTimezone('America/New_York');
             $timeFormatted = $start->format('g:i A');
         } catch (\Throwable $e) {
             $timeFormatted = 'N/A';
@@ -342,7 +342,7 @@ class GoogleCalendarService
             ?? now();
 
         try {
-            $start = Carbon::parse($startRaw)->shiftTimezone($tz);
+            $start = Carbon::parse($startRaw, 'UTC')->setTimezone($tz);
         } catch (\Throwable $e) {
             $start = Carbon::now($tz);
         }
