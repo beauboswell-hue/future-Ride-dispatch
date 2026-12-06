@@ -209,10 +209,10 @@ class OrderObserver
 
         $customer = $safe(fn () => $order->customer);
 
-        // When — scheduled time, same Eastern wall-clock convention as GoogleCalendarService
+        // When — scheduled_at is stored in UTC (app timezone); convert to Eastern for display
         $when = $safe(function () use ($order) {
             $raw = $order->scheduled_at ?? $order->time_window_start;
-            return $raw ? \Carbon\Carbon::parse($raw)->shiftTimezone('America/New_York')->format('D n/j g:iA') : null;
+            return $raw ? \Carbon\Carbon::parse($raw, 'UTC')->setTimezone('America/New_York')->format('D n/j g:iA') : null;
         });
 
         $name  = $clean($customer?->name) ?? $m(['passenger_name', 'customer_name', 'customer.name', 'name']);
