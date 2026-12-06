@@ -9,7 +9,6 @@ use Google\Service\Calendar\Event as GoogleCalendarEvent;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
-use Twilio\Rest\Client as TwilioClient;
 
 class GoogleCalendarService
 {
@@ -221,54 +220,6 @@ class GoogleCalendarService
     }
 
     /**
-     * Send Twilio SMS alert notification.
-     *
-     * @param Order $order
-     * @return void
-     */
-    public function sendSMSNotification(Order $order): void
-    {
-        try {
-            $data = $this->getBookingData($order);
-
-            $smsBody = implode("\n", [
-                "New Booking Alert",
-                "Pax: {$data['initials']}",
-                "Phone: {$data['phone']}",
-                "Email: {$data['email']}",
-                "Vehicle: {$data['vehicle_type']}",
-                "Child Seats: {$data['child_seats']}",
-                "From: {$data['pickup_address']} @ {$data['pickup_time']}",
-                "To: {$data['dropoff_address']}",
-            ]);
-
-            $sid = env('TWILIO_SID') ?: config('twilio.twilio.connections.twilio.sid');
-            $token = env('TWILIO_TOKEN') ?: config('twilio.twilio.connections.twilio.token');
-            $from = env('TWILIO_FROM') ?: config('twilio.twilio.connections.twilio.from');
-
-            if (empty($sid) || empty($token)) {
-                Log::warning('GoogleCalendarService: Twilio credentials are not fully configured in environment.');
-                return;
-            }
-
-            $client = new TwilioClient($sid, $token);
-            $client->messages->create(
-                '+12127965858',
-                [
-                    'from' => $from,
-                    'body' => $smsBody,
-                ]
-            );
-
-            Log::info('GoogleCalendarService: Twilio SMS alert sent successfully to Tom.');
-        } catch (\Throwable $e) {
-            Log::error('GoogleCalendarService: Failed to send Twilio SMS notification: ' . $e->getMessage(), [
-                'exception' => $e,
-            ]);
-        }
-    }
-
-    /**
      * Send Email notification to Reservations.
      *
      * @param Order $order
@@ -382,8 +333,8 @@ class GoogleCalendarService
             'payload'     => $payload,
         ]);
 
-        // Send Twilio SMS and Email notifications as part of the three-way pipeline
-        $this->sendSMSNotification($order);
+        // Booking SMS goes out only via App\Jobs\SendOrderDispatchAlert (OrderObserver);
+        // the legacy hard-coded Twilio alert was removed to stop duplicate texts.
         $this->sendEmailNotification($order);
 
         $calendarService = $this->getCalendarService();
