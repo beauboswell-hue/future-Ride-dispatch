@@ -17,11 +17,15 @@ export default class OperationsAllocationRoute extends Route {
     @service mapManager;
 
     activate() {
+        // Remember the sidebar state so leaving this route restores it instead of forcing it open.
+        this._sidebarWasVisible = this.sidebar.isVisible;
         this.sidebar.hide();
     }
 
     deactivate() {
-        this.sidebar.show();
+        if (this._sidebarWasVisible) {
+            this.sidebar.show();
+        }
         this.mapManager.setMapInstance?.(null);
         this.mapManager.setLivemap?.(null);
         this.mapManager.setActiveProvider?.(this.mapManager.getConfiguredProvider?.() ?? 'leaflet');

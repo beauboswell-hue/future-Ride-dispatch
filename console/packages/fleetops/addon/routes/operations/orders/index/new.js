@@ -16,6 +16,8 @@ export default class OperationsOrdersIndexNewRoute extends Route {
     }
 
     activate() {
+        // Remember the sidebar state so leaving this route restores it instead of forcing it open.
+        this._sidebarWasVisible = this.sidebar.isVisible;
         this.sidebar.hide();
         // The new-order screen switches the background to the map; remember the dispatcher's layout
         // (e.g. Dispatch Grid) so closing it returns there.
@@ -23,7 +25,9 @@ export default class OperationsOrdersIndexNewRoute extends Route {
     }
 
     deactivate() {
-        this.sidebar.show();
+        if (this._sidebarWasVisible) {
+            this.sidebar.show();
+        }
         const previousLayout = this._layoutBeforeNew;
         this._layoutBeforeNew = undefined;
         if (previousLayout && previousLayout !== 'map') {

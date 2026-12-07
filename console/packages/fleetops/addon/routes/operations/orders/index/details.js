@@ -39,11 +39,15 @@ export default class OperationsOrdersIndexDetailsRoute extends Route {
     }
 
     activate() {
+        // Remember the sidebar state so leaving this route restores it instead of forcing it open.
+        this._sidebarWasVisible = this.sidebar.isVisible;
         this.sidebar.hide();
     }
 
     deactivate() {
-        this.sidebar.show();
+        if (this._sidebarWasVisible) {
+            this.sidebar.show();
+        }
         const previousLayout = this._layoutBeforeDetails;
         this._layoutBeforeDetails = undefined;
         if (previousLayout && previousLayout !== 'map') {
