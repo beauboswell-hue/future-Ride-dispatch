@@ -24,7 +24,7 @@ const operationsDispatchGridHbs = `<Layout::Section::Header @title="Dispatch Gri
     </div>
 </Layout::Section::Header>
 <Layout::Section::Body class="no-padding overflow-hidden h-full">
-    <DispatchGrid @orders={{@model}} @onOrderClick={{fn this.orderActions.transition.view}} />
+    <DispatchGrid @orders={{@model}} @onOrderClick={{this.orderActions.transition.view}} />
 </Layout::Section::Body>
 {{outlet}}`;
 
@@ -49,6 +49,7 @@ const operationsOrdersIndexHbs = `<MapContainer::Topbar class="next-topbar-{{thi
         </button>
         <button type="button" id="ops-kanban-view-button" class="{{if (eq this.layout 'kanban') 'active'}}" {{on "click" (fn this.changeLayout "kanban")}}>{{t "common.board"}}</button>
         <button type="button" id="ops-grid-view-button" class="{{if (eq this.layout 'grid') 'active'}} ops-grid-view-button" {{on "click" (fn this.changeLayout "grid")}}>Dispatch Grid</button>
+        <Button id="ops-booking-button" @icon="calendar-plus" @onClick={{this.toggleFutureLimoDrawer}} @size="sm" @text="Booking" @type="default" class="ml-2 ops-booking-button" />
     </MapContainer::ViewSwitch>
 </MapContainer::Topbar>
 
@@ -127,7 +128,50 @@ const operationsOrdersIndexHbs = `<MapContainer::Topbar class="next-topbar-{{thi
 
 {{#if (eq this.layout "grid")}}
     <div class="dispatch-grid-container flex-1 overflow-hidden h-full pt-10">
-        <DispatchGrid @orders={{@model}} @onOrderClick={{fn this.orderActions.transition.view}} />
+        <DispatchGrid @orders={{@model}} @date={{this.date}} @onDateChange={{this.setGridDate}} @onOrderClick={{this.orderActions.transition.view}} />
+    </div>
+{{/if}}
+
+{{#if this.isFutureLimoDrawerOpen}}
+    {{! Backdrop }}
+    <div 
+        class="fixed inset-0 bg-gray-900 bg-opacity-50 z-50 transition-opacity future-limo-drawer-backdrop"
+        style="position: fixed; inset: 0; background-color: rgba(17, 24, 39, 0.5); z-index: 9998;"
+        {{on "click" this.closeFutureLimoDrawer}}
+    ></div>
+
+    {{! Slide-out Drawer Panel }}
+    <div class="fixed inset-y-0 right-0 max-w-full flex pl-10 z-50 pointer-events-auto" style="position: fixed; top: 0; bottom: 0; right: 0; z-index: 9999; display: flex;" role="region" aria-label="Booking Drawer">
+        <div class="w-[50vw] min-w-[600px] max-w-[850px] max-w-[90vw] h-full bg-gray-900 shadow-2xl border-l border-gray-800 flex flex-col future-limo-drawer-panel" style="width: 50vw; min-width: 600px; max-width: 850px; height: 100%;" role="dialog" aria-modal="true" aria-label="Booking">
+            {{! Header }}
+            <div class="px-4 py-3 bg-gray-800 border-b border-gray-700 flex items-center justify-between">
+                <div class="flex items-center space-x-2">
+                    <FaIcon @icon="calendar-plus" class="text-blue-500 mr-2" />
+                    <span class="font-semibold text-white text-sm">Booking</span>
+                    <span class="text-xs text-gray-400">({{this.bookingUrl}})</span>
+                </div>
+                <button 
+                    type="button" 
+                    class="text-gray-400 hover:text-white p-1 rounded-md transition-colors focus:outline-none" 
+                    aria-label="Close Booking"
+                    {{on "click" this.closeFutureLimoDrawer}}
+                >
+                    <FaIcon @icon="times" />
+                </button>
+            </div>
+
+            {{! Iframe Body }}
+            <div class="flex-1 w-full h-full relative overflow-hidden bg-gray-950">
+                <iframe 
+                    src={{this.bookingUrl}}
+                    title={{this.bookingTitle}}
+                    class="w-full h-full border-0"
+                    style="width: 100%; height: 100%; min-height: 100%;"
+                    allow="geolocation; camera; microphone"
+                    sandbox="allow-forms allow-scripts allow-same-origin allow-popups allow-modals"
+                ></iframe>
+            </div>
+        </div>
     </div>
 {{/if}}
 
@@ -143,9 +187,11 @@ const orderPanelHeaderHbs = `<div class="px-4 py-2">
     <div class="flex flex-1 flex-row items-start justify-between">
         <div class="flex flex-row space-x-3">
             <div class="pt-1">
-                <div class="rounded-md bg-white p-1">
-                    <img src={{concat "data:image/png;base64," @resource.tracking_number.qr_code}} class="w-12 h-12" alt={{@resource.public_id}} />
-                </div>
+                {{#if @resource.tracking_number.qr_code}}
+                    <div class="rounded-md bg-white p-1">
+                        <img src={{concat "data:image/png;base64," @resource.tracking_number.qr_code}} class="w-12 h-12" alt={{@resource.public_id}} />
+                    </div>
+                {{/if}}
             </div>
             <div class="flex flex-col">
                 <div class="font-semibold">{{@resource.tracking}}</div>
@@ -422,6 +468,8 @@ const dispatchGridComponentJs = `define("@fleetbase/fleetops-engine/components/d
       _initializerDefineProperty(this, "orderActions", _descriptor3, this);
       _initializerDefineProperty(this, "dateFilterMode", _descriptor4, this);
       _initializerDefineProperty(this, "customSelectedDate", _descriptor5, this);
+      this._cachedRows = null;
+      this._cacheKey = null;
     }
 
     get todayDateString() {
@@ -872,8 +920,122 @@ const dispatchGridComponentJs = `define("@fleetbase/fleetops-engine/components/d
     }
 
     get gridRows() {
-      return this.filteredOrders.map(order => {
-        const meta = typeof order.meta === 'string' ? (function() { try { return JSON.parse(order.meta); } catch(e) { return {}; } })() : (order.meta || {});
+      const orders = this.filteredOrders;
+      const key = orders.length + '_' + this.statusFilter + '_' + this.dateFilterMode + '_' + this.customSelectedDate + '_' + this.searchQuery;
+      if (this._cacheKey === key && this._cachedRows !== null) {
+        return this._cachedRows;
+      }
+
+      const rows = orders.map(order => {
+        const resolveObject = val => {
+          if (!val) return {};
+          if (typeof val === 'string') {
+            try {
+              return JSON.parse(val);
+            } catch (e) {
+              return {};
+            }
+          }
+          if (typeof val.get === 'function') {
+            try {
+              const keys = Object.keys(val);
+              const obj = {};
+              for (let k of keys) {
+                obj[k] = val.get(k);
+              }
+              return obj;
+            } catch (e) {}
+          }
+          return val;
+        };
+
+        const safeMeta = resolveObject(order.meta);
+        const safePayloadMeta = resolveObject(order.payload?.meta);
+        let firstEntityMeta = {};
+        try {
+          const ents = order.payload?.hasMany ? order.payload.hasMany('entities').value() : order.payload?.entities;
+          if (ents && ents.length > 0) {
+            const firstEnt = ents.objectAt ? ents.objectAt(0) : ents[0];
+            firstEntityMeta = resolveObject(firstEnt?.meta);
+          }
+        } catch (e) {}
+        const safeFirstEntityMeta = firstEntityMeta || {};
+
+        const getValFromSources = keys => {
+          for (const key of keys) {
+            if (safeMeta && safeMeta[key] !== undefined && safeMeta[key] !== null) {
+              return safeMeta[key];
+            }
+            if (safePayloadMeta && safePayloadMeta[key] !== undefined && safePayloadMeta[key] !== null) {
+              return safePayloadMeta[key];
+            }
+            if (safeFirstEntityMeta && safeFirstEntityMeta[key] !== undefined && safeFirstEntityMeta[key] !== null) {
+              return safeFirstEntityMeta[key];
+            }
+            try {
+              const directMetaVal = order.get(\`meta.\${key}\`);
+              if (directMetaVal !== undefined && directMetaVal !== null) {
+                return directMetaVal;
+              }
+            } catch (e) {}
+            try {
+              const directPayloadMetaVal = order.get(\`payload.meta.\${key}\`);
+              if (directPayloadMetaVal !== undefined && directPayloadMetaVal !== null) {
+                return directPayloadMetaVal;
+              }
+            } catch (e) {}
+          }
+          return null;
+        };
+
+        const cleanVal = val => {
+          if (val === undefined || val === null) return null;
+          const clean = String(val).trim().toLowerCase();
+          if (clean === '' || clean === 'n/a' || clean === 'none' || clean === 'null' || clean === 'undefined' || clean === '-') {
+            return null;
+          }
+          return String(val).trim();
+        };
+
+        const getValFromNotes = regexes => {
+          const notes = order.notes;
+          if (!notes || typeof notes !== 'string') return null;
+          for (const regex of regexes) {
+            const match = notes.match(regex);
+            if (match && match[1]) {
+              return match[1].trim();
+            }
+          }
+          return null;
+        };
+
+        const vehicleChoice = cleanVal(order.vehicleChoice !== '-' ? order.vehicleChoice : null) || cleanVal(getValFromSources([
+          'vehicle_selection', 'vehicle_type', 'vehicle', 'selected_vehicle', 'vehicleChoice', 'vehicle_name', 'carChoice', 'car_choice', 'car'
+        ]) || getValFromNotes([
+          /VEHICLE:\\s*([^|\\r\\n]+)/i,
+          /Car:\\s*([^|\\r\\n]+)/i,
+          /CAR_CHOICE:\\s*([^|\\r\\n]+)/i,
+          /Vehicle\\s*Choice:\\s*([^|\\r\\n]+)/i
+        ])) || '-';
+
+        const paxCount = cleanVal(order.paxCount !== '-' ? order.paxCount : null) || cleanVal(getValFromSources([
+          'passenger_count', 'passengers', 'pax', 'pax_count', 'paxCount', 'num_passengers'
+        ]) || getValFromNotes([
+          /PASSENGERS:\\s*([^|\\r\\n]+)/i,
+          /PAX:\\s*([^|\\r\\n]+)/i,
+          /Passenger\\s*Count:\\s*([^|\\r\\n]+)/i
+        ])) || '-';
+
+        const childSeatsCount = cleanVal(order.childSeatsCount !== '-' ? order.childSeatsCount : null) || cleanVal(getValFromSources([
+          'child_seats', 'seats', 'childSeats', 'childSeatsCount', 'child_seat_count', 'booster_seats', 'child_seats_count', 'car_seats'
+        ]) || getValFromNotes([
+          /CHILD\\s*SEATS?:\\s*([^|\\r\\n]+)/i,
+          /CHILD_SEATS:\\s*([^|\\r\\n]+)/i,
+          /SEATS:\\s*([^|\\r\\n]+)/i
+        ])) || '-';
+
+        const notes = order.notes || (order.meta && (order.meta.notes || order.meta.special_instructions)) || null;
+
         return {
           order,
           rowClass: this.getRowClass(order),
@@ -888,11 +1050,16 @@ const dispatchGridComponentJs = `define("@fleetbase/fleetops-engine/components/d
           pickup: this.getPickupInfo(order),
           dropoff: this.getDropoffInfo(order),
           flags: this.getFlags(order),
-          vehicleChoice: meta?.vehicle_type || meta?.vehicle || meta?.carChoice || meta?.car_choice || order.payload?.meta?.vehicle_type || order.payload?.meta?.vehicle || order.payload?.meta?.carChoice || order.payload?.meta?.car_choice || order.payload?.entities?.[0]?.meta?.vehicle_type || order.payload?.entities?.[0]?.meta?.vehicle || order.payload?.entities?.[0]?.meta?.carChoice || order.payload?.entities?.[0]?.meta?.car_choice || '-',
-          paxCount: meta?.passengers || meta?.passenger_count || meta?.pax || order.payload?.meta?.passengers || order.payload?.meta?.passenger_count || order.payload?.meta?.pax || order.payload?.entities?.[0]?.meta?.passengers || order.payload?.entities?.[0]?.meta?.passenger_count || order.payload?.entities?.[0]?.meta?.pax || '-',
-          childSeatsCount: meta?.child_seats || meta?.child_seats_count || meta?.seats || order.payload?.meta?.child_seats || order.payload?.meta?.child_seats_count || order.payload?.meta?.seats || order.payload?.entities?.[0]?.meta?.child_seats || order.payload?.entities?.[0]?.meta?.child_seats_count || order.payload?.entities?.[0]?.meta?.seats || '-'
+          vehicleChoice,
+          paxCount,
+          childSeatsCount,
+          notes
         };
       });
+
+      this._cacheKey = key;
+      this._cachedRows = rows;
+      return rows;
     }
 
     setDateMode = (mode) => {
@@ -1082,18 +1249,32 @@ const operationsDispatchGridTemplateJs = `define("@fleetbase/fleetops-engine/tem
 
 // 5. Inject into console/dist/engines-dist/@fleetbase/fleetops-engine/assets/engine.js
 const engineJsPath = '/home/wert/fleetbase/console/dist/engines-dist/@fleetbase/fleetops-engine/assets/engine.js';
+const engineJsOrigPath = '/home/wert/fleetbase/console/dist/engines-dist/@fleetbase/fleetops-engine/assets/engine-1c2f36e910fe6884839b9031726b068b.js';
 let engineJs = fs.readFileSync(engineJsPath, 'utf-8');
-
-// Append definitions or replace if already present
-const dispatchGridMarker = 'define("@fleetbase/fleetops-engine/components/dispatch-grid"';
-const dispatchGridIdx = engineJs.indexOf(dispatchGridMarker);
-if (dispatchGridIdx !== -1) {
-    engineJs = engineJs.substring(0, dispatchGridIdx) + dispatchGridComponentJs + '\n' + operationsDispatchGridRouteJs + '\n' + operationsDispatchGridControllerJs + '\n' + operationsDispatchGridTemplateJs + '\n';
-    console.log('✓ Updated dispatch-grid component, route, controller, template in engine.js');
-} else {
-    engineJs += '\n' + dispatchGridComponentJs + '\n' + operationsDispatchGridRouteJs + '\n' + operationsDispatchGridControllerJs + '\n' + operationsDispatchGridTemplateJs + '\n';
-    console.log('✓ Injected component, route, controller, template into engine.js');
+if (engineJs.length < 2000000 && fs.existsSync(engineJsOrigPath)) {
+    console.log('Restoring engine.js from pristine base bundle...');
+    engineJs = fs.readFileSync(engineJsOrigPath, 'utf-8');
 }
+
+function replaceModule(bundle, moduleName, newModuleCode) {
+    const marker = `define("${moduleName}",`;
+    const startIdx = bundle.indexOf(marker);
+    if (startIdx === -1) {
+        console.log(`Module ${moduleName} not found to replace, appending...`);
+        return bundle + '\n' + newModuleCode;
+    }
+    const nextDef = bundle.indexOf('define(', startIdx + marker.length);
+    const nextAlias = bundle.indexOf('define.alias(', startIdx + marker.length);
+    const candidates = [nextDef, nextAlias].filter(idx => idx !== -1);
+    const endIdx = candidates.length > 0 ? Math.min(...candidates) : bundle.length;
+    console.log(`✓ Updated ${moduleName} in bundle (${endIdx - startIdx} bytes replaced)`);
+    return bundle.substring(0, startIdx) + newModuleCode.trim() + '\n' + bundle.substring(endIdx);
+}
+
+engineJs = replaceModule(engineJs, "@fleetbase/fleetops-engine/components/dispatch-grid", dispatchGridComponentJs);
+engineJs = replaceModule(engineJs, "@fleetbase/fleetops-engine/routes/operations/dispatch-grid", operationsDispatchGridRouteJs);
+engineJs = replaceModule(engineJs, "@fleetbase/fleetops-engine/controllers/operations/dispatch-grid", operationsDispatchGridControllerJs);
+engineJs = replaceModule(engineJs, "@fleetbase/fleetops-engine/templates/operations/dispatch-grid", operationsDispatchGridTemplateJs);
 
 // Add Dispatch Grid to operationsItems in engine.js
 const oldEngineOp = `{
@@ -1154,13 +1335,7 @@ if (engineJs.includes(oldExtOp) && !engineJs.includes("'Dispatch Grid'")) {
 }
 
 // 6. Restore operations/orders/index.hbs template and update order/panel-header in engine.js
-const ordersIndexStartMarker = 'define("@fleetbase/fleetops-engine/templates/operations/orders/index",';
-const ordersIndexNextMarker = 'define("@fleetbase/fleetops-engine/templates/operations/orders/index/details",';
-const idx = engineJs.indexOf(ordersIndexStartMarker);
-const nextIdx = engineJs.indexOf(ordersIndexNextMarker, idx);
-
-if (idx !== -1 && nextIdx !== -1) {
-    const newOrdersIndexModule = `define("@fleetbase/fleetops-engine/templates/operations/orders/index", ["exports", "@ember/template-factory"], function (_exports, _templateFactory) {
+const newOrdersIndexModule = `define("@fleetbase/fleetops-engine/templates/operations/orders/index", ["exports", "@ember/template-factory"], function (_exports, _templateFactory) {
   "use strict";
 
   Object.defineProperty(_exports, "__esModule", {
@@ -1171,18 +1346,11 @@ if (idx !== -1 && nextIdx !== -1) {
   var _default = _exports.default = (0, _templateFactory.createTemplateFactory)(${operationsOrdersIndexCompiled});
 });
 `;
-    engineJs = engineJs.substring(0, idx) + newOrdersIndexModule + engineJs.substring(nextIdx);
-    console.log('✓ Restored operations/orders/index.hbs in engine.js with full dashboard & view switch');
-}
+engineJs = replaceModule(engineJs, "@fleetbase/fleetops-engine/templates/operations/orders/index", newOrdersIndexModule);
+console.log('✓ Restored operations/orders/index.hbs in engine.js with full dashboard & view switch');
 
 // 6b. Update order/panel-header component & template in engine.js
-const panelHeaderStartMarker = 'define("@fleetbase/fleetops-engine/components/order/panel-header",';
-const panelHeaderNextMarker = 'define("@fleetbase/fleetops-engine/components/order/pill",';
-const phIdx = engineJs.indexOf(panelHeaderStartMarker);
-const phNextIdx = engineJs.indexOf(panelHeaderNextMarker, phIdx);
-
-if (phIdx !== -1 && phNextIdx !== -1) {
-    const newPanelHeaderModule = `define("@fleetbase/fleetops-engine/components/order/panel-header", ["exports", "@ember/component", "@glimmer/component", "@ember/template-factory"], function (_exports, _component, _component2, _templateFactory) {
+const newPanelHeaderModule = `define("@fleetbase/fleetops-engine/components/order/panel-header", ["exports", "@ember/component", "@glimmer/component", "@ember/template-factory"], function (_exports, _component, _component2, _templateFactory) {
   "use strict";
 
   Object.defineProperty(_exports, "__esModule", {
@@ -1210,9 +1378,8 @@ if (phIdx !== -1 && phNextIdx !== -1) {
   (0, _component.setComponentTemplate)(__COLOCATED_TEMPLATE__, OrderPanelHeaderComponent);
 });
 `;
-    engineJs = engineJs.substring(0, phIdx) + newPanelHeaderModule + engineJs.substring(phNextIdx);
-    console.log('✓ Updated order/panel-header in engine.js with guarded getters and clean template');
-}
+engineJs = replaceModule(engineJs, "@fleetbase/fleetops-engine/components/order/panel-header", newPanelHeaderModule);
+console.log('✓ Updated order/panel-header in engine.js with guarded getters and clean template');
 
 // 6c. Precompile and Update order/details/notes template in engine.js safely
 const notesHbsPath = '/home/wert/fleetbase/console/packages/fleetops/addon/components/order/details/notes.hbs';
@@ -1257,6 +1424,10 @@ if (engineJs.includes('unable to acceot')) {
     console.log('✓ Corrected spelling "unable to acceot" -> "unable to accept" in engine.js');
 }
 
+// 6e. Ensure bookingUrl in engine.js points exclusively to https://future.limo
+engineJs = engineJs.replace(/get bookingUrl\(\)\{return\([^}]*?"https:\/\/futureride\.website":"https:\/\/future\.limo"\}/g, 'get bookingUrl(){return "https://future.limo"}');
+console.log('✓ Updated bookingUrl getters in engine.js to point exclusively to https://future.limo');
+
 fs.writeFileSync(engineJsPath, engineJs, 'utf-8');
 console.log('✓ engine.js saved successfully');
 
@@ -1285,6 +1456,185 @@ console.log('✓ Configured CARTO Basemaps API key in vendor.js');
 if (vendorJs.includes('unable to acceot')) {
     vendorJs = vendorJs.replace(/unable to acceot/g, 'unable to accept');
     console.log('✓ Corrected spelling "unable to acceot" -> "unable to accept" in vendor.js');
+}
+
+// Guard CurrentUserService in vendor.js against null role and missing company_uuid
+const oldRoleSerialize = `        role: {
+          ...role.serialize({
+            includeId: true
+          }),
+          id: role.get('id')
+        }`;
+const newRoleSerialize = `        role: role ? {
+          ...role.serialize({
+            includeId: true
+          }),
+          id: role.get('id')
+        } : null`;
+if (vendorJs.includes(oldRoleSerialize)) {
+    vendorJs = vendorJs.replace(oldRoleSerialize, newRoleSerialize);
+    console.log('✓ Guarded getUserSnapshot in vendor.js against null role');
+}
+
+const oldGetCompany = `    getCompany() {
+      this.company = this.store.peekRecord('company', this.user.company_uuid);
+      return this.company;
+    }`;
+const newGetCompany = `    getCompany() {
+      if (!this.user || !this.user.company_uuid) {
+        return null;
+      }
+      this.company = this.store.peekRecord('company', this.user.company_uuid);
+      return this.company;
+    }`;
+if (vendorJs.includes(oldGetCompany)) {
+    vendorJs = vendorJs.replace(oldGetCompany, newGetCompany);
+    console.log('✓ Guarded getCompany in vendor.js against undefined company_uuid');
+}
+
+const oldLoadCompany = `    async loadCompany() {
+      const company = this.store.peekRecord('company', this.user.company_uuid);
+      if (company) {
+        return company;
+      }
+      return this.store.findRecord('company', this.user.company_uuid);
+    }`;
+const newLoadCompany = `    async loadCompany() {
+      if (!this.user || !this.user.company_uuid) {
+        return null;
+      }
+      const company = this.store.peekRecord('company', this.user.company_uuid);
+      if (company) {
+        return company;
+      }
+      return this.store.findRecord('company', this.user.company_uuid);
+    }`;
+if (vendorJs.includes(oldLoadCompany)) {
+    vendorJs = vendorJs.replace(oldLoadCompany, newLoadCompany);
+    console.log('✓ Guarded loadCompany in vendor.js against undefined company_uuid');
+}
+
+const oldGetCompanyOption = `    getCompanyOption(key, defaultValue = null) {
+      const company = this.store.peekRecord('company', this.companyId);`;
+const newGetCompanyOption = `    getCompanyOption(key, defaultValue = null) {
+      if (!this.companyId) {
+        return defaultValue;
+      }
+      const company = this.store.peekRecord('company', this.companyId);`;
+if (vendorJs.includes(oldGetCompanyOption)) {
+    vendorJs = vendorJs.replace(oldGetCompanyOption, newGetCompanyOption);
+    console.log('✓ Guarded getCompanyOption in vendor.js against undefined companyId');
+}
+
+// Inject safe vehicleChoice, paxCount, childSeatsCount into OrderModel in vendor.js
+const orderModelTarget = `    // eslint-disable-next-line ember/use-brace-expansion
+    get isMultipleDropoffOrder() {
+      return this.payload?.isMultiDrop;
+    }`;
+
+const orderModelAdditions = `    // eslint-disable-next-line ember/use-brace-expansion
+    get isMultipleDropoffOrder() {
+      return this.payload?.isMultiDrop;
+    }
+    get vehicleChoice() {
+      if (this.vehicle_assigned?.displayName || this.vehicle_assigned?.name || this.vehicle_assigned?.type) {
+        return this.vehicle_assigned.displayName || this.vehicle_assigned.name || this.vehicle_assigned.type;
+      }
+      const resolveMeta = m => {
+        if (!m) return {};
+        if (typeof m === 'string') {
+          try { return JSON.parse(m); } catch (e) { return {}; }
+        }
+        return m;
+      };
+      const isValid = v => {
+        if (v === undefined || v === null) return false;
+        const str = String(v).trim().toLowerCase();
+        return str !== '' && !['n/a', 'none', 'null', 'undefined', '-'].includes(str);
+      };
+      const meta = resolveMeta(this.meta);
+      const fromMeta = meta.vehicle_selection || meta.vehicle_type || meta.vehicle || meta.selected_vehicle || meta.carChoice || meta.car_choice || meta.vehicle_name || meta.car;
+      if (isValid(fromMeta)) return String(fromMeta).trim();
+      const payloadMeta = resolveMeta(this.payload?.meta);
+      const fromPayload = payloadMeta.vehicle_selection || payloadMeta.vehicle_type || payloadMeta.vehicle || payloadMeta.selected_vehicle || payloadMeta.carChoice || payloadMeta.car_choice;
+      if (isValid(fromPayload)) return String(fromPayload).trim();
+      if (this.notes && typeof this.notes === 'string') {
+        const match = this.notes.match(/VEHICLE:\\s*([^|\\r\\n]+)/i)
+          || this.notes.match(/Car:\\s*([^|\\r\\n]+)/i)
+          || this.notes.match(/CAR_CHOICE:\\s*([^|\\r\\n]+)/i)
+          || this.notes.match(/Vehicle\\s*Choice:\\s*([^|\\r\\n]+)/i);
+        if (match && isValid(match[1])) return match[1].trim();
+      }
+      return '-';
+    }
+    get paxCount() {
+      const resolveMeta = m => {
+        if (!m) return {};
+        if (typeof m === 'string') {
+          try { return JSON.parse(m); } catch (e) { return {}; }
+        }
+        return m;
+      };
+      const isValid = v => {
+        if (v === undefined || v === null) return false;
+        const str = String(v).trim().toLowerCase();
+        return str !== '' && !['n/a', 'none', 'null', 'undefined', '-'].includes(str);
+      };
+      const meta = resolveMeta(this.meta);
+      const fromMeta = meta.passenger_count ?? meta.passengers ?? meta.pax ?? meta.pax_count ?? meta.num_passengers;
+      if (isValid(fromMeta)) return String(fromMeta).trim();
+      const payloadMeta = resolveMeta(this.payload?.meta);
+      const fromPayload = payloadMeta.passenger_count ?? payloadMeta.passengers ?? payloadMeta.pax ?? payloadMeta.pax_count;
+      if (isValid(fromPayload)) return String(fromPayload).trim();
+      if (this.notes && typeof this.notes === 'string') {
+        const match = this.notes.match(/PASSENGERS:\\s*([^|\\r\\n]+)/i)
+          || this.notes.match(/PAX:\\s*([^|\\r\\n]+)/i)
+          || this.notes.match(/Passenger\\s*Count:\\s*([^|\\r\\n]+)/i);
+        if (match && isValid(match[1])) return match[1].trim();
+      }
+      return '-';
+    }
+    get childSeatsCount() {
+      const resolveMeta = m => {
+        if (!m) return {};
+        if (typeof m === 'string') {
+          try { return JSON.parse(m); } catch (e) { return {}; }
+        }
+        return m;
+      };
+      const isValid = v => {
+        if (v === undefined || v === null) return false;
+        const str = String(v).trim().toLowerCase();
+        return str !== '' && !['n/a', 'none', 'null', 'undefined', '-'].includes(str);
+      };
+      const meta = resolveMeta(this.meta);
+      const fromMeta = meta.child_seats ?? meta.seats ?? meta.child_seats_count ?? meta.childSeats ?? meta.child_seat_count ?? meta.booster_seats ?? meta.car_seats;
+      if (isValid(fromMeta)) return String(fromMeta).trim();
+      const payloadMeta = resolveMeta(this.payload?.meta);
+      const fromPayload = payloadMeta.child_seats ?? payloadMeta.seats ?? payloadMeta.child_seats_count ?? payloadMeta.childSeats ?? payloadMeta.child_seat_count;
+      if (isValid(fromPayload)) return String(fromPayload).trim();
+      if (this.notes && typeof this.notes === 'string') {
+        const match = this.notes.match(/CHILD\\s*SEATS?:\\s*([^|\\r\\n]+)/i)
+          || this.notes.match(/CHILD_SEATS:\\s*([^|\\r\\n]+)/i)
+          || this.notes.match(/SEATS:\\s*([^|\\r\\n]+)/i);
+        if (match && isValid(match[1])) return match[1].trim();
+      }
+      return '-';
+    }`;
+
+if (vendorJs.includes('get vehicleChoice()')) {
+    const startIdx = vendorJs.indexOf('    get vehicleChoice() {');
+    const endMarker = "      return '-';\n    }";
+    const endIdx = vendorJs.indexOf(endMarker, startIdx);
+    if (startIdx !== -1 && endIdx !== -1) {
+        const oldBlock = vendorJs.substring(startIdx, endIdx + endMarker.length);
+        const newBlock = orderModelAdditions.replace(orderModelTarget + '\n', '');
+        vendorJs = vendorJs.replace(oldBlock, newBlock);
+        console.log('✓ Updated existing vehicleChoice, paxCount, and childSeatsCount getters in OrderModel in vendor.js');
+    }
+} else if (vendorJs.includes(orderModelTarget)) {
+    vendorJs = vendorJs.replace(orderModelTarget, orderModelAdditions);
+    console.log('✓ Injected safe vehicleChoice, paxCount, and childSeatsCount getters into OrderModel in vendor.js');
 }
 
 fs.writeFileSync(vendorJsPath, vendorJs, 'utf-8');
@@ -2030,6 +2380,19 @@ console.log('✓ Updated Dispatch Grid CSS in console.css');
 // 12. Sync updated bundles to future-limo-dispatch-console-1 container
 try {
     const { execSync } = require('child_process');
+    // Since 2026-12-07 the live console is a clean `docker compose build console` image built from source
+    // (Dispatch Grid default + date controls, Fleet-Ops sidebar collapsed on entry, right-click context menu).
+    // The hand-transpiled DispatchGrid module embedded in this script predates all of those. The dist/ bundles patched
+    // above may predate that build; copying them in would silently roll those features back. Refuse unless the
+    // local engine bundle already carries them (e.g. after a fresh local `pnpm build`).
+    const requiredMarkers = ['goToPreviousDay', 'collapseSidebarOnEntry', 'onRowContextMenu', 'dispatch-grid/context-menu'];
+    const missingMarkers = requiredMarkers.filter((m) => !engineJs.includes(m));
+    if (missingMarkers.length > 0 && process.env.FORCE_CONTAINER_SYNC !== '1') {
+        throw new Error(
+            `local dist engine.js is missing ${missingMarkers.join(', ')}; skipping docker cp so the live console is not rolled back. ` +
+                'Rebuild with `docker compose build console && docker compose up -d console` instead (or set FORCE_CONTAINER_SYNC=1).'
+        );
+    }
     console.log('--- Syncing updated bundles to future-limo-dispatch-console-1 ---');
     execSync('docker cp /home/wert/fleetbase/console/dist/engines-dist/@fleetbase/fleetops-engine/assets/engine.js future-limo-dispatch-console-1:/usr/share/nginx/html/engines-dist/@fleetbase/fleetops-engine/assets/engine.js', { stdio: 'inherit' });
     execSync('docker cp /home/wert/fleetbase/console/dist/engines-dist/@fleetbase/fleetops-engine/assets/engine.css future-limo-dispatch-console-1:/usr/share/nginx/html/engines-dist/@fleetbase/fleetops-engine/assets/engine.css', { stdio: 'inherit' });

@@ -26,9 +26,10 @@ async function main() {
         '--headless=new',
         '--no-sandbox',
         '--disable-gpu',
+        '--disable-web-security',
         '--remote-debugging-port=9222',
         '--disable-dev-shm-usage',
-        'http://127.0.0.1:4200/auth'
+        'https://console.futurelimo.website/auth'
     ]);
     await new Promise(r => setTimeout(r, 2000));
 
@@ -40,7 +41,7 @@ async function main() {
         }).on('error', reject);
     });
 
-    const pageTarget = targets.find(t => t.type === 'page') || targets[0];
+    const pageTarget = targets.find(t => t.type === 'page' && !t.url.startsWith('chrome-extension')) || targets.find(t => t.type === 'page');
     const ws = new WebSocket(pageTarget.webSocketDebuggerUrl);
     let id = 1;
     function send(method, params = {}) {
@@ -61,7 +62,7 @@ async function main() {
     await send('Runtime.enable');
     await send('Page.enable');
 
-    console.log('Injecting session and navigating to /fleet-ops/dispatch-grid ...');
+    console.log('Injecting session and navigating to Dispatch Grid...');
     await send('Runtime.evaluate', {
         expression: `
             window.localStorage.setItem('ember_simple_auth-session', JSON.stringify({
@@ -74,20 +75,20 @@ async function main() {
         `
     });
 
-    // Navigate to Fleet-Ops first, then click Dispatch Grid in sidebar
-    await send('Page.navigate', { url: 'http://127.0.0.1:4200/fleet-ops' });
+    await send('Page.navigate', { url: 'https://console.futurelimo.website/fleet-ops/operations/orders?layout=grid' });
     await new Promise(r => setTimeout(r, 7000));
 
-    console.log('Clicking Dispatch Grid in sidebar...');
+    // Show all date ranges so all orders are visible
     await send('Runtime.evaluate', {
         expression: `
             (() => {
-                const link = Array.from(document.querySelectorAll('a')).find(a => a.innerText.trim() === 'Dispatch Grid');
-                if (link) link.click();
+                const btns = Array.from(document.querySelectorAll('.dispatch-grid-toolbar button'));
+                const allDateBtn = btns.find(b => b.innerText.trim() === 'All');
+                if (allDateBtn) allDateBtn.click();
             })()
         `
     });
-    await new Promise(r => setTimeout(r, 3000));
+    await new Promise(r => setTimeout(r, 1000));
 
     // 1. Verify Grid Columns, Toolbar, Order Count
     console.log('\n--- VERIFYING GRID STRUCTURE & HEADERS ---');
@@ -107,6 +108,32 @@ async function main() {
         returnByValue: true
     });
     console.log(JSON.stringify(gridStructure.result.value, null, 2));
+
+    // 1b. Verify Parsed Columns: Vehicle, Pax, and Seats
+    console.log('\n--- VERIFYING PARSED COLUMNS (VEHICLE, PAX, SEATS) ON GRID ROWS ---');
+    const parsedColumnsCheck = await send('Runtime.evaluate', {
+        expression: `
+            (() => {
+                const rows = Array.from(document.querySelectorAll('.dispatch-grid-row'));
+                return rows.map(r => {
+                    const cells = Array.from(r.querySelectorAll('td')).map(td => td.innerText.trim());
+                    return {
+                        time: cells[0] || '',
+                        passenger: cells[1] || '',
+                        phone: cells[2] || '',
+                        vehicle: cells[3] || '',
+                        pax: cells[4] || '',
+                        seats: cells[5] || '',
+                        route: cells[6] || '',
+                        chauffeur: cells[7] || '',
+                        status: cells[8] || ''
+                    };
+                });
+            })()
+        `,
+        returnByValue: true
+    });
+    console.log(JSON.stringify(parsedColumnsCheck.result.value, null, 2));
 
     // 2. Verify Row Color Coding & Status Stripes
     console.log('\n--- VERIFYING STATUS-BASED ROW COLOR CODING ---');
