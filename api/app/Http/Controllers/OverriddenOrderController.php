@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\BookingPlaceResolver;
 use App\Services\WebBookingNoteFormatter;
 use Fleetbase\FleetOps\Http\Controllers\Api\v1\OrderController as BaseOrderController;
 use Illuminate\Http\Request;
@@ -22,6 +23,10 @@ class OverriddenOrderController extends BaseOrderController
         }
 
         $passengerName = $request->input('payload.customer.name') ?? $request->input('payload.meta.passenger_name');
+
+        // Normalize + geocode raw portal places once (explicit coords > airport table > Google),
+        // replacing each array with the resolved Place uuid so the vendor never re-geocodes messy strings.
+        $payload = BookingPlaceResolver::resolvePayloadPlaces($payload, is_string($passengerName) ? $passengerName : null);
 
         $sanitizePlace = function (&$place, $type) use ($passengerName) {
             if (!is_array($place)) {

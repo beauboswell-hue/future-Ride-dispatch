@@ -594,7 +594,8 @@ class WebBookingNoteFormatter
         }
 
         // Strip prefix
-        $address = preg_replace('/^(pickup|dropoff)\s*location\s*-\s*/i', '', $address);
+        $address = preg_replace('/^(pickup|drop-?off)\s*(location|destination)\s*-\s*/i', '', $address);
+        $address = preg_replace('/\s*,(\s*,)+/', ',', $address);
         
         // Strip trailing ", UNITED STATES" (preserving coordinates and warning indicators)
         $address = preg_replace('/,\s*united states\s*(\s*\(coordinates:.*?\))?(\s*⚠️.*)?$/i', '$1$2', $address);
@@ -851,7 +852,12 @@ class WebBookingNoteFormatter
         $pickupData = static::parsePlace($pickup, 'pickup');
         $dropoffData = static::parsePlace($dropoff, 'dropoff');
 
-        // Check if pickup and dropoff match
+        // Geocoding failures ([0,0] / missing coordinates) are NOT duplicates: report them separately.
+        $pickupFailed = $pickupData['geocode_failed'];
+        $dropoffFailed = $dropoffData['geocode_failed'];
+        $geocodeFailed = ($pickup || $dropoff) && ($pickupFailed || $dropoffFailed);
+
+        // Check if pickup and dropoff genuinely match
         $isMatch = false;
 
         // 1. Matching Place UUIDs
@@ -864,8 +870,8 @@ class WebBookingNoteFormatter
         elseif (!empty($pickupData['address_clean']) && !empty($dropoffData['address_clean']) && strcasecmp($pickupData['address_clean'], $dropoffData['address_clean']) === 0) {
             $isMatch = true;
         }
-        // 3. Matching coordinates (within 0.0001 degrees)
-        elseif ($pickupData['lat'] !== null && $pickupData['lng'] !== null && $dropoffData['lat'] !== null && $dropoffData['lng'] !== null) {
+        // 3. Matching coordinates (within 0.0001 degrees) — only when BOTH sides geocoded successfully
+        elseif (!$pickupFailed && !$dropoffFailed) {
             if (abs($pickupData['lat'] - $dropoffData['lat']) < 0.0001 && abs($pickupData['lng'] - $dropoffData['lng']) < 0.0001) {
                 $isMatch = true;
             }
@@ -874,12 +880,15 @@ class WebBookingNoteFormatter
         $dropoffDisplay = $dropoffData['display'];
         if ($isMatch) {
             $dropoffDisplay .= ' ⚠️ [WARNING: Same as pickup location - Identical coordinates/addresses]';
+        } elseif ($geocodeFailed) {
+            $dropoffDisplay .= ' ⚠️ ' . \App\Services\BookingPlaceResolver::GEOCODE_FAILED_WARNING;
         }
 
         return [
-            'pickup'   => $pickupData['display'],
-            'dropoff'  => $dropoffDisplay,
-            'is_match' => $isMatch,
+            'pickup'         => $pickupData['display'],
+            'dropoff'        => $dropoffDisplay,
+            'is_match'       => $isMatch,
+            'geocode_failed' => $geocodeFailed,
         ];
     }
 
@@ -956,6 +965,7 @@ class WebBookingNoteFormatter
             'address_clean' => strtolower(preg_replace('/[^a-z0-9]/i', '', $addressStr)),
             'lat'           => $lat !== null ? (float) $lat : null,
             'lng'           => $lng !== null ? (float) $lng : null,
+            'geocode_failed' => $lat === null || $lng === null || (abs((float) $lat) < 0.0001 && abs((float) $lng) < 0.0001),
             'display'       => $display,
         ];
     }
