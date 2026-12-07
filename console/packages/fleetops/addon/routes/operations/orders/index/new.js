@@ -8,6 +8,7 @@ export default class OperationsOrdersIndexNewRoute extends Route {
     @service abilities;
     @service intl;
     @service sidebar;
+    @service orderCreation;
 
     @action willTransition() {
         if (this.controller) {
@@ -32,6 +33,16 @@ export default class OperationsOrdersIndexNewRoute extends Route {
         this._layoutBeforeNew = undefined;
         if (previousLayout && previousLayout !== 'map') {
             this.controllerFor('operations.orders.index')?.changeLayout?.(previousLayout);
+        }
+    }
+
+    setupController(controller) {
+        super.setupController(...arguments);
+
+        // Copy Trip / Copy as Return from the Dispatch Grid hand over a pre-filled draft.
+        const draft = this.orderCreation.takePendingDraft();
+        if (draft) {
+            controller.order = this.orderCreation.newOrder(draft);
         }
     }
 

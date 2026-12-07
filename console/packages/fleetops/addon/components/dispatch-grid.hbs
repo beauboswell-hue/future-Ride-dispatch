@@ -226,6 +226,7 @@
                             class="dispatch-grid-row h-9 max-h-9 transition-colors duration-100 cursor-pointer select-none relative z-1 {{item.rowClass}}"
                             data-status="{{item.order.status}}"
                             {{on "click" (fn this.openOrderDetails item.order)}}
+                            {{on "contextmenu" (fn this.onRowContextMenu item)}}
                         >
                             {{!-- Time: Dark charcoal (text-gray-950, font-mono, semi-bold) --}}
                             <td class="py-1 px-3.5 align-middle whitespace-nowrap">
@@ -336,4 +337,7 @@
             </tbody>
         </table>
     </div>
+
+    {{!-- Right-click booking actions (Quick Edit, Copy Trip, Print, Flight Tracker, Logs, Cancel...) --}}
+    <DispatchGrid::ContextMenu @menu={{this.contextMenu}} @onClose={{this.closeContextMenu}} @onOrderChanged={{this.onOrderChanged}} />
 </div>

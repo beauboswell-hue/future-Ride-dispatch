@@ -111,6 +111,8 @@ export default class DispatchGridComponent extends Component {
     /** Local date state, used only when no @date/@onDateChange pair is passed in. */
     @tracked localDate = null;
     @tracked isCalendarOpen = false;
+    /** Right-click menu state: { row, x, y } or null. */
+    @tracked contextMenu = null;
     /** First day (YYYY-MM-01) of the month shown in the calendar dropdown. */
     @tracked calendarMonth = null;
 
@@ -624,7 +626,15 @@ export default class DispatchGridComponent extends Component {
 
     get gridRows() {
         const orders = this.filteredOrders;
-        const key = `${orders.length}_${this.statusFilter}_${this.activeDate}_${this.searchQuery}`;
+        // Include per-order fields the row renders from, so edits (Quick Edit, assign driver, cancel,
+        // socket updates) re-render the row instead of serving a stale cached copy.
+        const signature = orders
+            .map((o) => {
+                const scheduled = o.scheduled_at instanceof Date ? o.scheduled_at.getTime() : o.scheduled_at;
+                return `${o.id}:${o.status}:${o.driver_assigned?.id ?? o.driver_assigned_uuid ?? ''}:${o.vehicle_assigned?.id ?? o.vehicle_assigned_uuid ?? ''}:${scheduled ?? ''}`;
+            })
+            .join('|');
+        const key = `${this.statusFilter}_${this.activeDate}_${this.searchQuery}_${signature}`;
         if (this._cacheKey === key && this._cachedRows !== null) {
             return this._cachedRows;
         }
@@ -859,6 +869,26 @@ export default class DispatchGridComponent extends Component {
     pickCalendarDate(date) {
         this.setActiveDate(date);
         this.closeCalendar();
+    }
+
+    @action
+    onRowContextMenu(row, event) {
+        event.preventDefault();
+        event.stopPropagation();
+        this.contextMenu = { row, x: event.clientX, y: event.clientY };
+    }
+
+    @action
+    closeContextMenu() {
+        this.contextMenu = null;
+    }
+
+    @action
+    onOrderChanged() {
+        // Drop the row cache; the signature in gridRows covers most changes, this covers the rest.
+        this._cacheKey = null;
+        this._cachedRows = null;
+        this.contextMenu = null;
     }
 
     @action
