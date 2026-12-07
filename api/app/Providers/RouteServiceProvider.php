@@ -68,6 +68,18 @@ class RouteServiceProvider extends ServiceProvider
                     'api/v1/webhooks/booking',
                     [\App\Http\Controllers\WebhookController::class, 'handleWebBooking']
                 );
+
+                // Dispatch Grid right-click menu, Phase 2 (Email, App Dispatch, Settle Payment, Fax).
+                Route::prefix('int/v1/dispatch-grid')
+                    ->middleware(['api', 'fleetbase.protected'])
+                    ->controller(\App\Http\Controllers\DispatchGridActionsController::class)
+                    ->group(function () {
+                        Route::get('capabilities', 'capabilities');
+                        Route::post('orders/{id}/email', 'email');
+                        Route::post('orders/{id}/app-dispatch', 'appDispatch');
+                        Route::post('orders/{id}/settle-payment', 'settlePayment');
+                        Route::post('orders/{id}/fax', 'fax');
+                    });
             }
         );
     }

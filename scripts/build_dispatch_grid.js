@@ -2381,11 +2381,24 @@ console.log('✓ Updated Dispatch Grid CSS in console.css');
 try {
     const { execSync } = require('child_process');
     // Since 2026-12-07 the live console is a clean `docker compose build console` image built from source
-    // (Dispatch Grid default + date controls, Fleet-Ops sidebar collapsed on entry, right-click context menu).
+    // (Dispatch Grid default + date controls, Fleet-Ops sidebar collapsed on entry, right-click context menu
+    // Phase 1 + Phase 2: Email, App Dispatch, Settle Payment, Fax).
     // The hand-transpiled DispatchGrid module embedded in this script predates all of those. The dist/ bundles patched
     // above may predate that build; copying them in would silently roll those features back. Refuse unless the
     // local engine bundle already carries them (e.g. after a fresh local `pnpm build`).
-    const requiredMarkers = ['goToPreviousDay', 'collapseSidebarOnEntry', 'onRowContextMenu', 'dispatch-grid/context-menu'];
+    // The context menu lives in components/dispatch-grid/context-menu.{js,hbs}; this script never rewrites those files.
+    const requiredMarkers = [
+        'goToPreviousDay',
+        'collapseSidebarOnEntry',
+        'onRowContextMenu',
+        'dispatch-grid/context-menu',
+        // Phase 2 context-menu items
+        'openEmail',
+        'openAppDispatch',
+        'openSettlePayment',
+        'openFax',
+        'dispatch-grid/orders/',
+    ];
     const missingMarkers = requiredMarkers.filter((m) => !engineJs.includes(m));
     if (missingMarkers.length > 0 && process.env.FORCE_CONTAINER_SYNC !== '1') {
         throw new Error(

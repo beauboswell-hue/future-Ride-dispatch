@@ -80,10 +80,40 @@ function toDateTimeLocal(value) {
     return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
-function formatTimestamp(value) {
+/*
+ * Eastern-time formatting without Intl. The console force-installs the @formatjs Intl.DateTimeFormat polyfill
+ * without timezone data, so toLocaleString()/Intl ignore `timeZone` and render UTC even in an Eastern browser.
+ * US rule: EDT (UTC-4) from the 2nd Sunday of March 2:00 local to the 1st Sunday of November 2:00 local, else EST (UTC-5).
+ */
+const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const WEEKDAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+function nthSundayUtc(year, month, n) {
+    const firstWeekday = new Date(Date.UTC(year, month, 1)).getUTCDay();
+    return 1 + ((7 - firstWeekday) % 7) + (n - 1) * 7;
+}
+
+export function easternOffsetHours(date) {
+    const year = date.getUTCFullYear();
+    const dstStart = Date.UTC(year, 2, nthSundayUtc(year, 2, 2), 7); // 2:00 EST
+    const dstEnd = Date.UTC(year, 10, nthSundayUtc(year, 10, 1), 6); // 2:00 EDT
+    const t = date.getTime();
+    return t >= dstStart && t < dstEnd ? -4 : -5;
+}
+
+/** "Dec 9, 2026, 7:04 PM ET" (or "Wed, Dec 9, 2026, 7:04 PM ET" with weekday). */
+export function formatEastern(value, { weekday = false } = {}) {
     const d = value instanceof Date ? value : value ? new Date(value) : null;
     if (!d || isNaN(d.getTime())) return null;
-    return d.toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' });
+    const e = new Date(d.getTime() + easternOffsetHours(d) * 3600000);
+    const hours = e.getUTCHours();
+    const time = `${hours % 12 || 12}:${String(e.getUTCMinutes()).padStart(2, '0')} ${hours >= 12 ? 'PM' : 'AM'}`;
+    const date = `${MONTH_NAMES[e.getUTCMonth()]} ${e.getUTCDate()}, ${e.getUTCFullYear()}`;
+    return `${weekday ? `${WEEKDAY_NAMES[e.getUTCDay()]}, ` : ''}${date}, ${time} ET`;
+}
+
+function formatTimestamp(value) {
+    return formatEastern(value);
 }
 
 function escapeHtml(value) {
@@ -125,6 +155,79 @@ function swapNoteLocations(notes) {
     return notes.replace(pickup[0], '\u0000PICKUP').replace(dropoff[0], `DROPOFF:${pickupValue}`).replace('\u0000PICKUP', `PICKUP:${dropoffValue}`);
 }
 
+/* -------------------------------------------------------------------- Phase 2 option lists */
+
+export const EMAIL_TEMPLATES = [
+    { value: 'reservation_confirmation', label: 'Reservation Confirmation', audience: 'passenger' },
+    { value: 'passenger_receipt', label: 'Passenger Receipt', audience: 'passenger' },
+    { value: 'chauffeur_trip_sheet', label: 'Chauffeur Trip Sheet', audience: 'driver' },
+];
+
+export const PAYMENT_STATUS_OPTIONS = [
+    { value: 'paid', label: 'Paid' },
+    { value: 'authorized', label: 'Authorized' },
+    { value: 'pending', label: 'Pending' },
+    { value: 'comp', label: 'Comp' },
+];
+
+export const PAYMENT_METHOD_OPTIONS = [
+    { value: 'card', label: 'Card' },
+    { value: 'cash', label: 'Cash' },
+    { value: 'corporate_account', label: 'Corporate Account' },
+    { value: 'zelle_venmo', label: 'Zelle/Venmo' },
+];
+
+export const FAX_DOCUMENTS = [
+    { value: 'trip_sheet', label: 'Trip Sheet' },
+    { value: 'confirmation', label: 'Confirmation' },
+];
+
+/** Shown before the server has answered, and if the capabilities check itself fails. */
+const MAIL_PENDING_MESSAGE = 'SMTP App Password pending — copy text or configure MAIL_PASSWORD in .env';
+const CAPABILITIES_TTL_MS = 60000;
+const EMAIL_PATTERN = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i;
+
+function readMeta(order) {
+    let meta = order?.meta;
+    if (typeof meta === 'string') {
+        try {
+            meta = JSON.parse(meta);
+        } catch {
+            meta = null;
+        }
+    }
+    return meta && typeof meta === 'object' ? meta : {};
+}
+
+function validEmail(value) {
+    const s = cleanText(value);
+    const match = s.match(EMAIL_PATTERN);
+    return match ? match[0] : '';
+}
+
+/** Passenger email: customer record, then booking meta, then an "EMAIL:" line in the booking notes. */
+export function findPassengerEmail(order) {
+    const fromCustomer = validEmail(order?.customer?.email);
+    if (fromCustomer) return fromCustomer;
+    const meta = readMeta(order);
+    for (const key of ['passenger_email', 'customer_email', 'email', 'contact_email']) {
+        const found = validEmail(meta[key]);
+        if (found) return found;
+    }
+    const notes = typeof order?.notes === 'string' ? order.notes : '';
+    const labeled = notes.match(/e-?mail\s*:\s*([^\s|]+)/i);
+    return labeled ? validEmail(labeled[1]) : '';
+}
+
+function paymentLabel(options, value) {
+    return options.find((option) => option.value === value)?.label ?? value ?? '';
+}
+
+function formatMoney(amount) {
+    const n = Number(amount);
+    return amount === null || amount === undefined || amount === '' || isNaN(n) ? '' : n.toLocaleString('en-US', { style: 'currency', currency: 'USD' });
+}
+
 export default class DispatchGridContextMenuComponent extends Component {
     @service store;
     @service fetch;
@@ -133,11 +236,23 @@ export default class DispatchGridContextMenuComponent extends Component {
     @service orderCreation;
 
     statusOptions = STATUS_OPTIONS;
+    emailTemplates = EMAIL_TEMPLATES;
+    paymentStatusOptions = PAYMENT_STATUS_OPTIONS;
+    paymentMethodOptions = PAYMENT_METHOD_OPTIONS;
+    faxDocuments = FAX_DOCUMENTS;
 
     /** Quick Edit overlay state: { order, status, driver, vehicle, scheduledAt } */
     @tracked quickEdit = null;
     /** Logs overlay state: { order, entries, isLoading } */
     @tracked logs = null;
+    /** Phase 2 overlays. Each is null while closed. */
+    @tracked email = null;
+    @tracked appDispatch = null;
+    @tracked payment = null;
+    @tracked fax = null;
+
+    /** Cached GET dispatch-grid/capabilities: { value, at } */
+    capabilitiesCache = null;
 
     menuElement = null;
 
@@ -172,14 +287,19 @@ export default class DispatchGridContextMenuComponent extends Component {
             { id: 'quick-edit', label: 'Quick Edit', icon: 'pen-to-square', action: this.openQuickEdit },
             { id: 'edit-reservation', label: 'Edit Reservation', icon: 'file-pen', action: this.editReservation },
             { id: 'assign-driver', label: 'Driver / Assign Chauffeur', icon: 'id-card', action: this.assignDriver, disabled: closed },
+            { id: 'app-dispatch', label: 'App Dispatch', icon: 'mobile-screen-button', action: this.openAppDispatch, disabled: closed },
             { divider: true, id: 'd1' },
             { id: 'copy-trip', label: 'Copy Trip', icon: 'copy', action: this.copyTrip },
             { id: 'copy-return', label: 'Copy as Return', icon: 'right-left', action: this.copyAsReturn },
             { divider: true, id: 'd2' },
+            { id: 'email', label: 'Email', icon: 'envelope', action: this.openEmail },
+            { id: 'fax', label: 'Fax', icon: 'fax', action: this.openFax },
             { id: 'print', label: 'Print Trip Sheet / Greeting Sign', icon: 'print', action: this.printTripSheet },
             { id: 'flight', label: 'Flight Tracker', icon: 'plane', action: this.openFlightTracker },
-            { id: 'logs', label: 'Reservation & Dispatch Logs', icon: 'clock-rotate-left', action: this.openLogs },
             { divider: true, id: 'd3' },
+            { id: 'settle-payment', label: 'Settle Payment', icon: 'credit-card', action: this.openSettlePayment },
+            { id: 'logs', label: 'Reservation & Dispatch Logs', icon: 'clock-rotate-left', action: this.openLogs },
+            { divider: true, id: 'd4' },
             { id: 'cancel', label: 'Cancel Trip', icon: 'ban', action: this.cancelTrip, danger: true, disabled: closed },
         ];
     }
@@ -588,5 +708,356 @@ export default class DispatchGridContextMenuComponent extends Component {
 
     @action closeLogs() {
         this.logs = null;
+    }
+
+    /* ================================================================ Phase 2 */
+
+    /** Which outbound channels the server can use right now (SMTP, Twilio, fax). Cached for a minute. */
+    async loadCapabilities() {
+        const cached = this.capabilitiesCache;
+        if (cached && Date.now() - cached.at < CAPABILITIES_TTL_MS) {
+            return cached.value;
+        }
+        try {
+            const value = await this.fetch.get('dispatch-grid/capabilities');
+            this.capabilitiesCache = { value, at: Date.now() };
+            return value;
+        } catch {
+            return null;
+        }
+    }
+
+    /** Plain-text trip fields shared by the email templates. Empty values are left out of the text. */
+    tripDetails(row, order) {
+        const meta = readMeta(order);
+        const place = (p) => [cleanText(p?.name), cleanText(p?.address)].filter((v, i, a) => v && a.indexOf(v) === i).join(' — ');
+        return {
+            id: order.public_id,
+            name: cleanText(row.passenger?.name) || cleanText(order.customer?.name) || 'Guest',
+            phone: cleanText(row.passenger?.phone),
+            when: formatEastern(order.scheduled_at, { weekday: true }) || cleanText(row.formattedTime),
+            pickup: place(row.pickup),
+            dropoff: place(row.dropoff),
+            flight: extractFlightCode(order),
+            vehicle: cleanText(row.vehicleChoice) || cleanText(row.vehicle?.type),
+            pax: cleanText(row.paxCount),
+            seats: cleanText(row.childSeatsCount),
+            driver: cleanText(order.driver_assigned?.name) || cleanText(row.driver?.name),
+            notes: cleanText(order.notes),
+            payment: meta.payment && typeof meta.payment === 'object' ? meta.payment : null,
+        };
+    }
+
+    buildEmail(templateId, row, order) {
+        const t = this.tripDetails(row, order);
+        const lines = (pairs) =>
+            pairs
+                .filter(([, value]) => value)
+                .map(([label, value]) => `${label}: ${value}`)
+                .join('\n');
+
+        if (templateId === 'chauffeur_trip_sheet') {
+            return {
+                to: validEmail(order.driver_assigned?.email),
+                subject: `Trip Sheet ${t.id}${t.when ? ` — ${t.when}` : ''}`,
+                body: [
+                    `Hello${t.driver ? ` ${t.driver}` : ''},`,
+                    '',
+                    'Here is your trip sheet:',
+                    '',
+                    lines([
+                        ['Reservation', t.id],
+                        ['Pickup time', t.when],
+                        ['Passenger', t.name],
+                        ['Passenger phone', t.phone],
+                        ['Passengers', t.pax],
+                        ['Child seats', t.seats],
+                        ['Flight', t.flight],
+                        ['Pickup', t.pickup],
+                        ['Drop-off', t.dropoff],
+                        ['Vehicle', t.vehicle],
+                    ]),
+                    t.notes ? `\nNotes:\n${t.notes}` : '',
+                    '',
+                    'Future Limo Dispatch',
+                ].join('\n'),
+            };
+        }
+
+        if (templateId === 'passenger_receipt') {
+            const p = t.payment;
+            return {
+                to: findPassengerEmail(order),
+                subject: `Future Limo Receipt — ${t.id}`,
+                body: [
+                    `Dear ${t.name},`,
+                    '',
+                    'Thank you for riding with Future Limo. Here is your receipt:',
+                    '',
+                    lines([
+                        ['Reservation', t.id],
+                        ['Trip date', t.when],
+                        ['Pickup', t.pickup],
+                        ['Drop-off', t.dropoff],
+                        ['Vehicle', t.vehicle],
+                        ['Amount', p ? formatMoney(p.amount) : ''],
+                        ['Payment status', p ? paymentLabel(PAYMENT_STATUS_OPTIONS, p.status) : ''],
+                        ['Payment method', p ? paymentLabel(PAYMENT_METHOD_OPTIONS, p.method) : ''],
+                    ]),
+                    '',
+                    'We look forward to serving you again.',
+                    '',
+                    'Future Limo',
+                ].join('\n'),
+            };
+        }
+
+        return {
+            to: findPassengerEmail(order),
+            subject: `Future Limo Reservation Confirmation — ${t.id}`,
+            body: [
+                `Dear ${t.name},`,
+                '',
+                'Thank you for choosing Future Limo. Your reservation is confirmed:',
+                '',
+                lines([
+                    ['Confirmation #', t.id],
+                    ['Pickup time', t.when],
+                    ['Pickup', t.pickup],
+                    ['Drop-off', t.dropoff],
+                    ['Vehicle', t.vehicle],
+                    ['Passengers', t.pax],
+                    ['Flight', t.flight],
+                ]),
+                '',
+                'If anything changes, simply reply to this email.',
+                '',
+                'Future Limo',
+            ].join('\n'),
+        };
+    }
+
+    /** Shared result handling: 2xx answers carry a status; non-2xx reject with Error(message). */
+    errorMessage(error) {
+        return error?.message || (typeof error === 'string' ? error : 'Request failed. Please try again.');
+    }
+
+    /* ---------------------------------------------------------------- Email */
+
+    @action async openEmail(row) {
+        const order = await this.loadFullOrder(row.order);
+        if (!order) return;
+        const templateId = EMAIL_TEMPLATES[0].value;
+        this.email = { row, order, template: templateId, ...this.buildEmail(templateId, row, order), notice: null, capabilities: null };
+        const capabilities = await this.loadCapabilities();
+        if (this.email?.order === order) {
+            const mail = capabilities?.mail;
+            this.email = {
+                ...this.email,
+                capabilities,
+                notice: mail && mail.configured ? null : { tone: 'warning', text: mail?.message || MAIL_PENDING_MESSAGE },
+            };
+        }
+    }
+
+    @action closeEmail() {
+        if (this.sendEmail.isRunning) return;
+        this.email = null;
+    }
+
+    /** Switching template re-fills To/Subject/Body for that audience (passenger or chauffeur). */
+    @action setEmailTemplate(event) {
+        const template = event?.target ? event.target.value : event;
+        const { row, order } = this.email;
+        this.email = { ...this.email, template, ...this.buildEmail(template, row, order) };
+    }
+
+    @action setEmailField(field, event) {
+        this.email = { ...this.email, [field]: event?.target ? event.target.value : event };
+    }
+
+    @action async copyEmailText() {
+        const { to, subject, body } = this.email;
+        const text = `To: ${to || ''}\nSubject: ${subject || ''}\n\n${body || ''}`;
+        try {
+            await navigator.clipboard.writeText(text);
+            this.notifications.success('Email text copied to the clipboard.');
+        } catch {
+            this.notifications.warning('Could not access the clipboard. Select the message text and copy it manually.');
+        }
+    }
+
+    @task *sendEmail(event) {
+        event?.preventDefault?.();
+        const { order, to, subject, body, template } = this.email;
+        try {
+            const result = yield this.fetch.post(`dispatch-grid/orders/${order.public_id}/email`, { to, subject, body, template });
+            if (result?.status === 'sent') {
+                this.notifications.success(result.message);
+                this.email = null;
+                return;
+            }
+            this.email = { ...this.email, notice: { tone: result?.status === 'pending' ? 'warning' : 'error', text: result?.message || 'The email was not sent.' } };
+        } catch (error) {
+            this.email = { ...this.email, notice: { tone: 'error', text: this.errorMessage(error) } };
+        }
+    }
+
+    /* ---------------------------------------------------------------- App Dispatch */
+
+    @action async openAppDispatch(row) {
+        const order = await this.loadFullOrder(row.order);
+        if (!order) return;
+        const driver = order.driver_assigned ?? null;
+        this.appDispatch = {
+            row,
+            order,
+            driver,
+            driverName: cleanText(driver?.name),
+            driverPhone: cleanText(driver?.phone),
+            alreadyDispatched: Boolean(order.dispatched),
+            smsConfigured: null,
+            notice: driver ? null : { tone: 'warning', text: `No chauffeur is assigned to ${order.public_id} yet. Assign a chauffeur first, then App Dispatch.` },
+        };
+        const capabilities = await this.loadCapabilities();
+        if (this.appDispatch?.order === order) {
+            this.appDispatch = { ...this.appDispatch, smsConfigured: Boolean(capabilities?.sms?.configured) };
+        }
+    }
+
+    @action closeAppDispatch() {
+        if (this.runAppDispatch.isRunning) return;
+        this.appDispatch = null;
+    }
+
+    /** From the "no chauffeur" notice: hand over to the Phase 1 Assign Chauffeur flow. */
+    @action assignFromAppDispatch() {
+        const row = this.appDispatch?.row;
+        this.appDispatch = null;
+        if (row) this.assignDriver(row);
+    }
+
+    @task *runAppDispatch(event) {
+        event?.preventDefault?.();
+        const { order } = this.appDispatch;
+        try {
+            const result = yield this.fetch.post(`dispatch-grid/orders/${order.public_id}/app-dispatch`, {});
+            if (result?.status === 'ok' || result?.status === 'partial') {
+                if (result.order_status) order.set('status', result.order_status);
+                if (result.dispatched) order.set('dispatched', true);
+                this.notifications[result.status === 'ok' ? 'success' : 'warning'](result.message);
+                this.notifyChanged(order);
+                this.appDispatch = null;
+                return;
+            }
+            this.appDispatch = { ...this.appDispatch, notice: { tone: 'warning', text: result?.message || 'The order was not dispatched.' } };
+        } catch (error) {
+            this.appDispatch = { ...this.appDispatch, notice: { tone: 'error', text: this.errorMessage(error) } };
+        }
+    }
+
+    /* ---------------------------------------------------------------- Settle Payment */
+
+    @action async openSettlePayment(row) {
+        const order = await this.loadFullOrder(row.order);
+        if (!order) return;
+        const current = readMeta(order).payment;
+        const ledger = readMeta(order).payment_ledger;
+        const last = current && typeof current === 'object' ? current : null;
+        this.payment = {
+            row,
+            order,
+            title: cleanText(row.passenger?.name) || order.public_id,
+            status: last?.status || 'paid',
+            method: last?.method || 'card',
+            amount: last?.amount ?? '',
+            reference: last?.reference || '',
+            last: last
+                ? `${paymentLabel(PAYMENT_STATUS_OPTIONS, last.status)} · ${paymentLabel(PAYMENT_METHOD_OPTIONS, last.method)}${last.amount !== null && last.amount !== undefined ? ` · ${formatMoney(last.amount)}` : ''}${
+                      last.settled_at ? ` · ${formatTimestamp(last.settled_at)}` : ''
+                  }${last.settled_by ? ` by ${last.settled_by}` : ''}`
+                : null,
+            ledgerCount: Array.isArray(ledger) ? ledger.length : 0,
+            notice: null,
+        };
+    }
+
+    @action closeSettlePayment() {
+        if (this.savePayment.isRunning) return;
+        this.payment = null;
+    }
+
+    @action setPaymentField(field, event) {
+        this.payment = { ...this.payment, [field]: event?.target ? event.target.value : event, notice: null };
+    }
+
+    @task *savePayment(event) {
+        event?.preventDefault?.();
+        const { order, status, method, amount, reference } = this.payment;
+        try {
+            const result = yield this.fetch.post(`dispatch-grid/orders/${order.public_id}/settle-payment`, { status, method, amount, reference });
+            if (result?.status === 'saved') {
+                if (result.meta) order.set('meta', result.meta);
+                this.notifications.success(result.message);
+                this.notifyChanged(order);
+                this.payment = null;
+                return;
+            }
+            this.payment = { ...this.payment, notice: { tone: 'error', text: result?.message || 'The payment was not saved.' } };
+        } catch (error) {
+            this.payment = { ...this.payment, notice: { tone: 'error', text: this.errorMessage(error) } };
+        }
+    }
+
+    /* ---------------------------------------------------------------- Fax */
+
+    @action async openFax(row) {
+        this.fax = { row, order: row.order, number: '', document: FAX_DOCUMENTS[0].value, configured: null, notice: null };
+        const capabilities = await this.loadCapabilities();
+        if (this.fax?.row === row) {
+            const configured = Boolean(capabilities?.fax?.configured);
+            this.fax = { ...this.fax, configured, notice: configured ? null : { tone: 'warning', text: capabilities?.fax?.message || 'Fax gateway not configured' } };
+        }
+    }
+
+    @action closeFax() {
+        if (this.sendFax.isRunning) return;
+        this.fax = null;
+    }
+
+    @action setFaxField(field, event) {
+        this.fax = { ...this.fax, [field]: event?.target ? event.target.value : event };
+    }
+
+    /** Fallback when no fax gateway exists: the Phase 1 printable trip sheet (opened synchronously for popup blockers). */
+    @action printInsteadOfFax() {
+        const row = this.fax?.row;
+        this.fax = null;
+        if (row) this.printTripSheet(row);
+    }
+
+    @task *sendFax(event) {
+        event?.preventDefault?.();
+        const { order, number, document: documentType } = this.fax;
+        const digits = String(number || '').replace(/\D/g, '');
+        if (digits.length < 10) {
+            this.fax = { ...this.fax, notice: { tone: 'error', text: 'Enter a 10-digit destination fax number.' } };
+            return;
+        }
+        try {
+            const result = yield this.fetch.post(`dispatch-grid/orders/${order.public_id}/fax`, { number: digits, document: documentType });
+            if (result?.status === 'sent') {
+                this.notifications.success(result.message);
+                this.fax = null;
+                return;
+            }
+            this.fax = {
+                ...this.fax,
+                configured: result?.status === 'not_configured' ? false : this.fax.configured,
+                notice: { tone: 'warning', text: result?.message || 'The fax was not sent.' },
+            };
+        } catch (error) {
+            this.fax = { ...this.fax, notice: { tone: 'error', text: this.errorMessage(error) } };
+        }
     }
 }
