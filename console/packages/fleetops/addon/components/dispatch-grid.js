@@ -12,6 +12,28 @@ function getTodayDateString() {
     return `${year}-${month}-${day}`;
 }
 
+function parseIsoDate(iso) {
+    if (typeof iso !== 'string') return null;
+    const m = iso.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (!m) return null;
+    const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+    return isNaN(d.getTime()) ? null : d;
+}
+
+function toIsoDate(d) {
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+}
+
+function shiftIsoDate(iso, days) {
+    const base = parseIsoDate(iso) || parseIsoDate(getTodayDateString());
+    return toIsoDate(new Date(base.getFullYear(), base.getMonth(), base.getDate() + days));
+}
+
+const CALENDAR_WEEKDAYS = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
+
 function extractDateString(raw) {
     if (!raw) return null;
     if (raw instanceof Date) {
@@ -86,11 +108,96 @@ export default class DispatchGridComponent extends Component {
 
     @tracked searchQuery = '';
     @tracked statusFilter = 'all';
-    @tracked dateFilterMode = 'today';
-    @tracked customSelectedDate = getTodayDateString();
+    /** Local date state, used only when no @date/@onDateChange pair is passed in. */
+    @tracked localDate = null;
+    @tracked isCalendarOpen = false;
+    /** First day (YYYY-MM-01) of the month shown in the calendar dropdown. */
+    @tracked calendarMonth = null;
+
+    calendarWeekdays = CALENDAR_WEEKDAYS;
 
     get todayDateString() {
         return getTodayDateString();
+    }
+
+    get isDateControlled() {
+        return typeof this.args.onDateChange === 'function';
+    }
+
+    /**
+     * The active grid date: a YYYY-MM-DD string, or 'all'.
+     * When controlled, it comes from the `date` query param via @date (empty = today).
+     */
+    get activeDate() {
+        const raw = this.isDateControlled ? this.args.date : this.localDate;
+        if (raw === 'all') return 'all';
+        return parseIsoDate(raw) ? raw : this.todayDateString;
+    }
+
+    get isAllDates() {
+        return this.activeDate === 'all';
+    }
+
+    get isToday() {
+        return this.activeDate === this.todayDateString;
+    }
+
+    /** Kept for backwards compatibility with older templates/scripts. */
+    get dateFilterMode() {
+        if (this.isAllDates) return 'all';
+        return this.isToday ? 'today' : 'custom';
+    }
+
+    get customSelectedDate() {
+        return this.isAllDates ? this.todayDateString : this.activeDate;
+    }
+
+    get activeDateLabel() {
+        if (this.isAllDates) return 'All dates';
+        const d = parseIsoDate(this.activeDate);
+        return d ? d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }) : this.activeDate;
+    }
+
+    get activeDateRelative() {
+        if (this.isAllDates) return null;
+        const today = this.todayDateString;
+        if (this.activeDate === today) return 'Today';
+        if (this.activeDate === shiftIsoDate(today, -1)) return 'Yesterday';
+        if (this.activeDate === shiftIsoDate(today, 1)) return 'Tomorrow';
+        return null;
+    }
+
+    get calendarMonthLabel() {
+        const d = parseIsoDate(this.calendarMonth) || new Date();
+        return d.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+    }
+
+    get calendarWeeks() {
+        const first = parseIsoDate(this.calendarMonth) || parseIsoDate(this.todayDateString);
+        const year = first.getFullYear();
+        const month = first.getMonth();
+        const start = new Date(year, month, 1 - new Date(year, month, 1).getDay());
+        const today = this.todayDateString;
+        const selected = this.activeDate;
+        const weeks = [];
+        for (let w = 0; w < 6; w++) {
+            const week = [];
+            for (let i = 0; i < 7; i++) {
+                const d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + w * 7 + i);
+                const iso = toIsoDate(d);
+                week.push({
+                    iso,
+                    day: d.getDate(),
+                    inMonth: d.getMonth() === month,
+                    isToday: iso === today,
+                    isSelected: iso === selected,
+                });
+            }
+            // Drop a trailing week that lies entirely in the next month.
+            if (w > 3 && !week.some((day) => day.inMonth)) break;
+            weeks.push(week);
+        }
+        return weeks;
     }
 
     get orders() {
@@ -126,13 +233,10 @@ export default class DispatchGridComponent extends Component {
 
     get dateFilteredOrders() {
         const orders = this.orders;
-        if (this.dateFilterMode === 'all') {
+        if (this.isAllDates) {
             return orders;
         }
-        const targetDate = this.dateFilterMode === 'today' ? this.todayDateString : this.customSelectedDate;
-        if (!targetDate) {
-            return orders;
-        }
+        const targetDate = this.activeDate;
         const filtered = orders.filter((order) => {
             const orderDate = this.getOrderDateString(order);
             return orderDate === targetDate;
@@ -520,7 +624,7 @@ export default class DispatchGridComponent extends Component {
 
     get gridRows() {
         const orders = this.filteredOrders;
-        const key = `${orders.length}_${this.statusFilter}_${this.dateFilterMode}_${this.customSelectedDate}_${this.searchQuery}`;
+        const key = `${orders.length}_${this.statusFilter}_${this.activeDate}_${this.searchQuery}`;
         if (this._cacheKey === key && this._cachedRows !== null) {
             return this._cachedRows;
         }
@@ -683,18 +787,78 @@ export default class DispatchGridComponent extends Component {
         return rows;
     }
 
+    /** Single entry point for changing the grid date, so every control stays in sync. */
+    @action
+    setActiveDate(date) {
+        const next = date === 'all' ? 'all' : parseIsoDate(date) ? date : this.todayDateString;
+        if (this.isDateControlled) {
+            this.args.onDateChange(next === this.todayDateString ? null : next);
+        } else {
+            this.localDate = next;
+        }
+    }
+
+    @action
+    goToPreviousDay() {
+        this.setActiveDate(shiftIsoDate(this.isAllDates ? this.todayDateString : this.activeDate, -1));
+    }
+
+    @action
+    goToNextDay() {
+        this.setActiveDate(shiftIsoDate(this.isAllDates ? this.todayDateString : this.activeDate, 1));
+    }
+
+    @action
+    goToToday() {
+        this.setActiveDate(this.todayDateString);
+    }
+
     @action
     setDateMode(mode) {
-        this.dateFilterMode = mode;
+        this.setActiveDate(mode === 'all' ? 'all' : this.todayDateString);
     }
 
     @action
     onCustomDateChange(event) {
         const val = event?.target?.value || event;
         if (val) {
-            this.customSelectedDate = val;
-            this.dateFilterMode = 'custom';
+            this.setActiveDate(val);
         }
+    }
+
+    @action
+    toggleCalendar() {
+        if (this.isCalendarOpen) {
+            this.closeCalendar();
+            return;
+        }
+        const base = this.isAllDates ? this.todayDateString : this.activeDate;
+        this.calendarMonth = `${base.substring(0, 7)}-01`;
+        this.isCalendarOpen = true;
+    }
+
+    @action
+    closeCalendar() {
+        this.isCalendarOpen = false;
+    }
+
+    @action
+    onCalendarKeydown(event) {
+        if (event?.key === 'Escape') {
+            this.closeCalendar();
+        }
+    }
+
+    @action
+    shiftCalendarMonth(delta) {
+        const d = parseIsoDate(this.calendarMonth) || parseIsoDate(this.todayDateString);
+        this.calendarMonth = toIsoDate(new Date(d.getFullYear(), d.getMonth() + delta, 1));
+    }
+
+    @action
+    pickCalendarDate(date) {
+        this.setActiveDate(date);
+        this.closeCalendar();
     }
 
     @action

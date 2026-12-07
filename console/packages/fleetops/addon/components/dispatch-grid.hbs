@@ -124,34 +124,81 @@
                 </button>
             </div>
 
-            {{!-- Date Control Cluster --}}
-            <div class="flex items-center bg-gray-100 p-0.5 rounded-lg border border-gray-200 text-xs space-x-1">
-                <button
-                    type="button"
-                    class="px-2.5 py-1 rounded-md transition-colors font-medium flex items-center space-x-1.5 {{if (eq this.dateFilterMode 'today') 'bg-blue-600 text-white shadow' 'text-gray-600 hover:text-gray-900'}}"
-                    {{on "click" (fn this.setDateMode "today")}}
-                >
-                    <FaIcon @icon="calendar-day" class="text-[10px]" />
-                    <span>Today</span>
-                </button>
-                <button
-                    type="button"
-                    class="px-2.5 py-1 rounded-md transition-colors font-medium flex items-center space-x-1.5 {{if (eq this.dateFilterMode 'all') 'bg-blue-600 text-white shadow' 'text-gray-600 hover:text-gray-900'}}"
-                    {{on "click" (fn this.setDateMode "all")}}
-                >
-                    <FaIcon @icon="calendar-alt" class="text-[10px]" />
-                    <span>All</span>
-                </button>
-                <div class="relative flex items-center pl-1 border-l border-gray-300">
-                    <input
-                        type="date"
-                        value={{this.customSelectedDate}}
-                        class="px-2 py-0.5 text-xs rounded bg-white border {{if (eq this.dateFilterMode 'custom') 'border-blue-500 text-gray-900 ring-1 ring-blue-500' 'border-gray-300 text-gray-700'}} focus:outline-none focus:border-blue-500"
-                        title="Filter by custom date"
-                        {{on "input" this.onCustomDateChange}}
-                        {{on "change" this.onCustomDateChange}}
-                    />
+            {{!-- Date Control Cluster: calendar dropdown + ◀ [Today] ▶ + All --}}
+            <div class="dispatch-grid-date-controls flex items-center gap-1.5 text-xs">
+                <div class="relative" {{on "keydown" this.onCalendarKeydown}}>
+                    <button
+                        type="button"
+                        class="dispatch-grid-date-trigger flex items-center gap-2 h-8 px-2.5 rounded-lg border bg-white font-medium transition-colors {{if this.isCalendarOpen 'border-blue-500 ring-1 ring-blue-500' 'border-gray-300 hover:border-gray-400'}}"
+                        aria-haspopup="dialog"
+                        aria-expanded={{if this.isCalendarOpen "true" "false"}}
+                        title="Choose a date"
+                        {{on "click" this.toggleCalendar}}
+                    >
+                        <FaIcon @icon="calendar-alt" class="text-gray-500 text-[11px]" />
+                        <span class="text-gray-900 font-semibold whitespace-nowrap">{{this.activeDateLabel}}</span>
+                        {{#if this.activeDateRelative}}
+                            <span class="px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-blue-50 text-blue-700 border border-blue-200">{{this.activeDateRelative}}</span>
+                        {{/if}}
+                        <FaIcon @icon="chevron-down" class="text-gray-400 text-[9px]" />
+                    </button>
+
+                    {{#if this.isCalendarOpen}}
+                        <div class="dispatch-grid-calendar-backdrop fixed inset-0 z-40" {{on "click" this.closeCalendar}}></div>
+                        <div class="dispatch-grid-calendar absolute right-0 top-full mt-1.5 z-50 w-64 bg-white border border-gray-200 rounded-xl shadow-lg p-3 select-none" role="dialog" aria-label="Choose dispatch date">
+                            <div class="flex items-center justify-between mb-2">
+                                <button type="button" class="w-7 h-7 rounded-md flex items-center justify-center text-gray-500 hover:bg-gray-100 hover:text-gray-900" aria-label="Previous month" {{on "click" (fn this.shiftCalendarMonth -1)}}>
+                                    <FaIcon @icon="chevron-left" class="text-[10px]" />
+                                </button>
+                                <div class="text-sm font-semibold text-gray-900">{{this.calendarMonthLabel}}</div>
+                                <button type="button" class="w-7 h-7 rounded-md flex items-center justify-center text-gray-500 hover:bg-gray-100 hover:text-gray-900" aria-label="Next month" {{on "click" (fn this.shiftCalendarMonth 1)}}>
+                                    <FaIcon @icon="chevron-right" class="text-[10px]" />
+                                </button>
+                            </div>
+                            <div class="grid grid-cols-7 mb-1">
+                                {{#each this.calendarWeekdays as |weekday|}}
+                                    <div class="text-center text-[10px] font-semibold uppercase text-gray-400 py-1">{{weekday}}</div>
+                                {{/each}}
+                            </div>
+                            {{#each this.calendarWeeks as |week|}}
+                                <div class="grid grid-cols-7">
+                                    {{#each week as |day|}}
+                                        <button
+                                            type="button"
+                                            class="dispatch-grid-calendar-day h-8 m-px rounded-md text-xs transition-colors {{if day.isSelected 'bg-blue-600 text-white font-semibold shadow' (if day.isToday 'text-blue-700 font-semibold ring-1 ring-inset ring-blue-300 hover:bg-blue-50' (if day.inMonth 'text-gray-800 hover:bg-gray-100' 'text-gray-300 hover:bg-gray-50'))}}"
+                                            aria-label={{day.iso}}
+                                            aria-pressed={{if day.isSelected "true" "false"}}
+                                            {{on "click" (fn this.pickCalendarDate day.iso)}}
+                                        >{{day.day}}</button>
+                                    {{/each}}
+                                </div>
+                            {{/each}}
+                            <div class="flex items-center justify-between mt-2 pt-2 border-t border-gray-100">
+                                <button type="button" class="px-2 py-1 rounded-md text-xs font-medium text-blue-700 hover:bg-blue-50" {{on "click" (fn this.pickCalendarDate this.todayDateString)}}>Today</button>
+                                <button type="button" class="px-2 py-1 rounded-md text-xs font-medium text-gray-600 hover:bg-gray-100" {{on "click" (fn this.pickCalendarDate "all")}}>All dates</button>
+                            </div>
+                        </div>
+                    {{/if}}
                 </div>
+
+                <div class="dispatch-grid-day-stepper inline-flex items-stretch h-8 rounded-lg border border-gray-300 bg-white overflow-hidden" role="group" aria-label="Step dispatch date">
+                    <button type="button" class="dispatch-grid-prev-day px-2.5 flex items-center text-gray-600 hover:bg-gray-100 hover:text-gray-900" title="Previous day" aria-label="Previous day" {{on "click" this.goToPreviousDay}}>
+                        <FaIcon @icon="caret-left" />
+                    </button>
+                    <button type="button" class="dispatch-grid-today px-3 flex items-center font-medium border-l border-r border-gray-300 {{if this.isToday 'bg-blue-600 text-white' 'text-gray-700 hover:bg-gray-100'}}" aria-pressed={{if this.isToday "true" "false"}} {{on "click" this.goToToday}}>
+                        Today
+                    </button>
+                    <button type="button" class="dispatch-grid-next-day px-2.5 flex items-center text-gray-600 hover:bg-gray-100 hover:text-gray-900" title="Next day" aria-label="Next day" {{on "click" this.goToNextDay}}>
+                        <FaIcon @icon="caret-right" />
+                    </button>
+                </div>
+
+                <button
+                    type="button"
+                    class="dispatch-grid-all-dates h-8 px-2.5 rounded-lg border font-medium transition-colors {{if this.isAllDates 'bg-blue-600 border-blue-600 text-white' 'bg-white border-gray-300 text-gray-600 hover:text-gray-900'}}"
+                    aria-pressed={{if this.isAllDates "true" "false"}}
+                    {{on "click" (fn this.setDateMode "all")}}
+                >All</button>
             </div>
         </div>
     </div>
@@ -274,10 +321,10 @@
                                 <div class="text-xs text-gray-500 max-w-sm">
                                     {{#if this.searchQuery}}
                                         No orders matching "{{this.searchQuery}}". Try clearing the search filter.
-                                    {{else if (eq this.dateFilterMode "today")}}
-                                        No orders scheduled for today ({{this.todayDateString}}) matching the active filter.
-                                    {{else if (eq this.dateFilterMode "custom")}}
-                                        No orders scheduled for {{this.customSelectedDate}} matching the active filter.
+                                    {{else if this.isToday}}
+                                        No orders scheduled for today ({{this.activeDateLabel}}) matching the active filter.
+                                    {{else if (not this.isAllDates)}}
+                                        No orders scheduled for {{this.activeDateLabel}} matching the active filter.
                                     {{else}}
                                         No orders match the selected filter.
                                     {{/if}}

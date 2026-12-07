@@ -92,7 +92,7 @@
 
 {{#if (eq this.layout "grid")}}
     <div class="dispatch-grid-container flex-1 overflow-hidden h-full pt-10">
-        <DispatchGrid @orders={{@model}} @onOrderClick={{this.orderActions.transition.view}} />
+        <DispatchGrid @orders={{@model}} @date={{this.date}} @onDateChange={{this.setGridDate}} @onOrderClick={{this.orderActions.transition.view}} />
     </div>
 {{/if}}
 

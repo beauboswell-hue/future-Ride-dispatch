@@ -57,6 +57,7 @@ export default class OperationsOrdersIndexController extends Controller {
         'without_driver',
         'bulk_query',
         'layout',
+        'date',
         'drawerOpen',
         'drawerTab',
         'orderPanelOpen',
@@ -85,7 +86,10 @@ export default class OperationsOrdersIndexController extends Controller {
     @tracked orderConfig;
     @tracked bulkSearchValue = '';
     @tracked bulk_query = '';
-    @tracked layout = 'map';
+    /** Dispatch Grid is the default landing view; Map/Table/Board remain one click away. */
+    @tracked layout = 'grid';
+    /** Active Dispatch Grid date (YYYY-MM-DD or 'all'); null means today. */
+    @tracked date = null;
     @tracked isFutureLimoDrawerOpen = false;
 
     /** action buttons */
@@ -432,6 +436,10 @@ export default class OperationsOrdersIndexController extends Controller {
     constructor() {
         super(...arguments);
         this.orderSocketEvents.startCompany();
+    }
+
+    @action setGridDate(date) {
+        this.date = date || null;
     }
 
     @action changeLayout(mode) {

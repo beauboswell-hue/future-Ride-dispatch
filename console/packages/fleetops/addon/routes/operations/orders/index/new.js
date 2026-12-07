@@ -17,10 +17,18 @@ export default class OperationsOrdersIndexNewRoute extends Route {
 
     activate() {
         this.sidebar.hide();
+        // The new-order screen switches the background to the map; remember the dispatcher's layout
+        // (e.g. Dispatch Grid) so closing it returns there.
+        this._layoutBeforeNew = this.controllerFor('operations.orders.index')?.layout;
     }
 
     deactivate() {
         this.sidebar.show();
+        const previousLayout = this._layoutBeforeNew;
+        this._layoutBeforeNew = undefined;
+        if (previousLayout && previousLayout !== 'map') {
+            this.controllerFor('operations.orders.index')?.changeLayout?.(previousLayout);
+        }
     }
 
     beforeModel() {
