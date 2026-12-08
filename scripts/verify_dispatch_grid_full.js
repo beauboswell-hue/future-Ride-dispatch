@@ -1,6 +1,15 @@
 const { spawn } = require('child_process');
 const http = require('http');
 
+// Console login comes from the environment; never commit credentials.
+//   PROBE_IDENTITY=<console login> PROBE_PASSWORD=<password> node scripts/verify_dispatch_grid_full.js
+const PROBE_IDENTITY = process.env.PROBE_IDENTITY;
+const PROBE_PASSWORD = process.env.PROBE_PASSWORD;
+if (!PROBE_IDENTITY || !PROBE_PASSWORD) {
+    console.error('Set PROBE_IDENTITY and PROBE_PASSWORD to the console login to use.');
+    process.exit(2);
+}
+
 async function getAuthToken() {
     return new Promise((resolve, reject) => {
         const req = http.request('http://127.0.0.1:8000/int/v1/auth/login', {
@@ -12,7 +21,7 @@ async function getAuthToken() {
             res.on('end', () => resolve(JSON.parse(body).token));
         });
         req.on('error', reject);
-        req.write(JSON.stringify({ identity: 'admin@fleetbase.io', password: 'password' }));
+        req.write(JSON.stringify({ identity: PROBE_IDENTITY, password: PROBE_PASSWORD }));
         req.end();
     });
 }
