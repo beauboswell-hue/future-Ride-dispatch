@@ -155,6 +155,98 @@ function swapNoteLocations(notes) {
     return notes.replace(pickup[0], '\u0000PICKUP').replace(dropoff[0], `DROPOFF:${pickupValue}`).replace('\u0000PICKUP', `PICKUP:${dropoffValue}`);
 }
 
+/* -------------------------------------------------------------------- Copy Pickup / Copy Drop-off */
+
+const NO_ADDRESS_VALUES = ['n/a', 'na', 'none', 'tbd', 'as directed', 'as-directed', 'hourly', 'unspecified pickup', 'unspecified dropoff', 'no pickup specified', 'no dropoff specified'];
+
+/**
+ * Reduce a stored address to what a ride app's search box accepts:
+ * no "PICKUP:"/"Pickup Location -" labels, coordinates, warnings or trailing country.
+ */
+export function cleanAddressForCopy(value) {
+    let s = cleanText(value);
+    if (!s) return '';
+    s = s
+        .replace(/^(?:pick[\s-]?up|drop[\s-]?off)\s*(?:location|destination|address)?\s*[:-]\s*/i, '')
+        .replace(/\s*⚠️.*$/s, '')
+        .replace(/\s*\(?coordinates:\s*[-\d.]+\s*,\s*[-\d.]+\)?/gi, '')
+        .replace(/\s*,(\s*,)+/g, ',')
+        .replace(/,\s*(?:united states(?: of america)?|usa|us)\s*$/i, '')
+        .replace(/\s+/g, ' ')
+        .replace(/^[\s,]+|[\s,]+$/g, '');
+    return s && !NO_ADDRESS_VALUES.includes(s.toLowerCase()) ? s : '';
+}
+
+/** Address string for a place/waypoint record (sync relations on the payload model). */
+function placeAddress(place) {
+    if (!place) return '';
+    const address = cleanAddressForCopy(place.address);
+    if (address) return address;
+    const composed = cleanAddressForCopy(
+        [place.street1, place.street2, place.city, [place.province, place.postal_code].filter((part) => cleanText(part)).join(' ')]
+            .map((part) => cleanText(part))
+            .filter(Boolean)
+            .join(', ')
+    );
+    if (composed) return composed;
+    // Web bookings name places "<passenger> (Pickup)": never copy those.
+    const name = cleanText(place.name);
+    return name && !/\((?:pick[\s-]?up|drop[\s-]?off)\)\s*$/i.test(name) ? cleanAddressForCopy(name) : '';
+}
+
+function waypointList(payload) {
+    const waypoints = payload?.waypoints;
+    if (!waypoints) return [];
+    return typeof waypoints.toArray === 'function' ? waypoints.toArray() : Array.from(waypoints);
+}
+
+function notesAddress(notes, kind) {
+    if (typeof notes !== 'string') return '';
+    const pattern = kind === 'pickup' ? /^\s*PICK[\s-]?UP\s*:[ \t]*(.*)$/im : /^\s*DROP[\s-]?OFF\s*:[ \t]*(.*)$/im;
+    return cleanAddressForCopy(notes.match(pattern)?.[1]);
+}
+
+/**
+ * Clean pickup or drop-off address for an order: payload place, then first/last waypoint,
+ * then the PICKUP:/DROPOFF: line of the booking note. Empty string when there is none (e.g. hourly charter).
+ */
+export function orderAddress(order, kind) {
+    const payload = order?.payload;
+    const waypoints = waypointList(payload);
+    let address = placeAddress(kind === 'pickup' ? payload?.pickup : payload?.dropoff);
+    if (!address && waypoints.length) {
+        const waypoint = kind === 'pickup' ? waypoints[0] : waypoints.length > 1 ? waypoints[waypoints.length - 1] : null;
+        address = placeAddress(waypoint) || placeAddress(waypoint?.place);
+    }
+    return address || notesAddress(order?.notes, kind);
+}
+
+/** Copy text inside the click handler: async Clipboard API, falling back to a hidden textarea + execCommand. */
+async function copyToClipboard(text) {
+    if (navigator.clipboard?.writeText && window.isSecureContext) {
+        try {
+            await navigator.clipboard.writeText(text);
+            return true;
+        } catch {
+            // fall through to the legacy path
+        }
+    }
+    const textarea = document.createElement('textarea');
+    textarea.value = text;
+    textarea.setAttribute('readonly', '');
+    textarea.style.cssText = 'position:fixed;top:0;left:0;width:1px;height:1px;opacity:0;';
+    document.body.appendChild(textarea);
+    textarea.select();
+    let ok = false;
+    try {
+        ok = document.execCommand('copy');
+    } catch {
+        ok = false;
+    }
+    textarea.remove();
+    return ok;
+}
+
 /* -------------------------------------------------------------------- Phase 2 option lists */
 
 export const EMAIL_TEMPLATES = [
@@ -290,6 +382,8 @@ export default class DispatchGridContextMenuComponent extends Component {
             { id: 'app-dispatch', label: 'App Dispatch', icon: 'mobile-screen-button', action: this.openAppDispatch, disabled: closed },
             { divider: true, id: 'd1' },
             { id: 'copy-trip', label: 'Copy Trip', icon: 'copy', action: this.copyTrip },
+            { id: 'copy-pickup', label: 'Copy Pickup', icon: 'location-dot', action: this.copyPickup, disabled: !orderAddress(this.order, 'pickup') },
+            { id: 'copy-dropoff', label: 'Copy Drop-off', icon: 'flag-checkered', action: this.copyDropoff, disabled: !orderAddress(this.order, 'dropoff') },
             { id: 'copy-return', label: 'Copy as Return', icon: 'right-left', action: this.copyAsReturn },
             { divider: true, id: 'd2' },
             { id: 'email', label: 'Email', icon: 'envelope', action: this.openEmail },
@@ -546,6 +640,31 @@ export default class DispatchGridContextMenuComponent extends Component {
 
     @action copyAsReturn(row) {
         return this.copyOrder(row, true);
+    }
+
+    /* ---------------------------------------------------------------- Copy Pickup / Copy Drop-off */
+
+    @action copyPickup(row) {
+        return this.copyAddress(row, 'pickup');
+    }
+
+    @action copyDropoff(row) {
+        return this.copyAddress(row, 'dropoff');
+    }
+
+    // Runs synchronously from the menu click (payload relations are sync), so the clipboard write keeps the user gesture.
+    async copyAddress(row, kind) {
+        const label = kind === 'pickup' ? 'Pickup' : 'Drop-off';
+        const address = orderAddress(row?.order, kind);
+        if (!address) {
+            this.notifications.info(`No ${label.toLowerCase()} address on ${row?.order?.public_id ?? 'this order'}.`);
+            return;
+        }
+        if (await copyToClipboard(address)) {
+            this.notifications.success(`${label} address copied`);
+        } else {
+            this.notifications.warning(`Could not access the clipboard. ${label}: ${address}`);
+        }
     }
 
     async copyOrder(row, isReturn) {
