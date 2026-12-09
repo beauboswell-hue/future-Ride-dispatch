@@ -4,6 +4,7 @@ import { inject as service } from '@ember/service';
 import { action } from '@ember/object';
 import FleetListingComponent from './fleet-ops-sidebar/fleet-listing';
 import DriverListingComponent from './fleet-ops-sidebar/driver-listing';
+import TableViewLinkComponent from './fleet-ops-sidebar/table-view-link';
 
 export default class LayoutFleetOpsSidebarComponent extends Component {
     @service universe;
@@ -91,6 +92,15 @@ export default class LayoutFleetOpsSidebarComponent extends Component {
             },
             {
                 priority: 5,
+                title: 'Table',
+                icon: 'table-list',
+                renderComponentInPlace: true,
+                component: TableViewLinkComponent,
+                permission: 'fleet-ops list order',
+                visible: this.abilities.can('fleet-ops see order'),
+            },
+            {
+                priority: 6,
                 intl: 'menu.order-config',
                 title: this.intl.t('menu.order-config'),
                 icon: 'diagram-project',
@@ -99,7 +109,7 @@ export default class LayoutFleetOpsSidebarComponent extends Component {
                 visible: this.abilities.can('fleet-ops see order-config'),
             },
             {
-                priority: 6,
+                priority: 7,
                 intl: 'menu.service-rates',
                 title: this.intl.t('menu.service-rates'),
                 icon: 'file-invoice-dollar',
@@ -446,9 +456,11 @@ export default class LayoutFleetOpsSidebarComponent extends Component {
      * Action handler for opening the Booking portal or drawer.
      */
     @action onClickBooking() {
-        const topbarBookingBtn = document.getElementById('ops-booking-button') || Array.from(document.querySelectorAll('button')).find(
-            (b) => b.innerText && (b.innerText.trim() === 'Booking' || b.innerText.includes('Future Limo')) && !b.closest('.next-sidebar')
-        );
+        const topbarBookingBtn =
+            document.getElementById('ops-booking-button') ||
+            Array.from(document.querySelectorAll('button')).find(
+                (b) => b.innerText && (b.innerText.trim() === 'Booking' || b.innerText.includes('Future Limo')) && !b.closest('.next-sidebar')
+            );
         if (topbarBookingBtn) {
             topbarBookingBtn.click();
             return;

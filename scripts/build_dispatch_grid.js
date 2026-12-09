@@ -38,15 +38,7 @@ const operationsOrdersIndexHbs = `<MapContainer::Topbar class="next-topbar-{{thi
     <MapContainer::ViewSwitch>
         <FaIcon @icon="layer-group" class="mr-2 text-gray-400 dark:text-gray-600" />
         <button type="button" id="ops-map-view-button" class="{{if (eq this.layout 'map') 'active'}}" {{on "click" (fn this.changeLayout "map")}}>{{t "common.map"}}</button>
-        <button type="button" id="ops-table-view-button" class="{{if (eq this.layout 'table') 'active'}} flex flex-row items-center relative" {{on "click" (fn this.changeLayout "table")}}>
-            <div class="mr-1.5">{{t "common.table"}}</div>
-            <Badge
-                class="flex items-center justify-center -mr-4"
-                @spanClass="rounded-full items-center justify-center h-5 w-7"
-                @hideStatusDot={{true}}
-                @status="info"
-            >{{@model.meta.total}}</Badge>
-        </button>
+        {{!-- Table moved to the Operations sidebar (Layout::FleetOpsSidebar::TableViewLink); ?layout=table still works. --}}
         <button type="button" id="ops-kanban-view-button" class="{{if (eq this.layout 'kanban') 'active'}}" {{on "click" (fn this.changeLayout "kanban")}}>{{t "common.board"}}</button>
         <button type="button" id="ops-grid-view-button" class="{{if (eq this.layout 'grid') 'active'}} ops-grid-view-button" {{on "click" (fn this.changeLayout "grid")}}>Dispatch Grid</button>
         <Button id="ops-booking-button" @icon="calendar-plus" @onClick={{this.toggleFutureLimoDrawer}} @size="sm" @text="Booking" @type="default" class="ml-2 ops-booking-button" />
