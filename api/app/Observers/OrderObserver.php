@@ -19,6 +19,7 @@ class OrderObserver
     public const DISPATCH_RECIPIENTS = [
         '+12394652364' => 'Beau Boswell',
         '+18088407370' => 'Tom Brennan',
+        '+12013140394' => 'Mike Patel',
     ];
 
     /**
