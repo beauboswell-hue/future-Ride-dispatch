@@ -452,18 +452,57 @@ export default class OperationsOrdersIndexController extends Controller {
 
     @action
     toggleFutureLimoDrawer() {
-        this.isFutureLimoDrawerOpen = !this.isFutureLimoDrawerOpen;
         if (this.isFutureLimoDrawerOpen) {
-            this.setupDrawerEscListener();
-        } else {
-            this.teardownDrawerEscListener();
+            this.closeFutureLimoDrawer();
+            return;
         }
+        this.isFutureLimoDrawerOpen = true;
+        this.setupDrawerEscListener();
+        this.pushDrawerHistoryEntry();
     }
 
     @action
     closeFutureLimoDrawer() {
         this.isFutureLimoDrawerOpen = false;
         this.teardownDrawerEscListener();
+        this.popDrawerHistoryEntry();
+    }
+
+    /* Mobile Back button / swipe-back closes the Booking drawer instead of leaving the Orders view.
+       Phones and touch devices only, so desktop history behaviour is unchanged. */
+    drawerHistoryPushed = false;
+
+    get usesDrawerHistory() {
+        return typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(max-width: 639px), (pointer: coarse)').matches;
+    }
+
+    pushDrawerHistoryEntry() {
+        if (this.drawerHistoryPushed || !this.usesDrawerHistory) return;
+        // Same URL, Ember's own {path, uuid} kept, so the router treats Back as a no-op.
+        window.history.pushState({ ...(window.history.state ?? {}), futureLimoDrawer: true }, '', window.location.href);
+        this.drawerHistoryPushed = true;
+        window.addEventListener('popstate', this.handleDrawerPopState);
+    }
+
+    /** Closed by X, Esc or backdrop: drop our history entry so Back still leaves the page on the next press. */
+    popDrawerHistoryEntry() {
+        if (!this.drawerHistoryPushed) return;
+        this.drawerHistoryPushed = false;
+        window.removeEventListener('popstate', this.handleDrawerPopState);
+        if (window.history.state?.futureLimoDrawer) {
+            window.history.back();
+        }
+    }
+
+    @action
+    handleDrawerPopState() {
+        // Back already removed our entry: close without calling history.back() again.
+        this.drawerHistoryPushed = false;
+        window.removeEventListener('popstate', this.handleDrawerPopState);
+        if (this.isFutureLimoDrawerOpen) {
+            this.isFutureLimoDrawerOpen = false;
+            this.teardownDrawerEscListener();
+        }
     }
 
     @action
@@ -488,5 +527,8 @@ export default class OperationsOrdersIndexController extends Controller {
     willDestroy() {
         super.willDestroy(...arguments);
         this.teardownDrawerEscListener();
+        if (typeof window !== 'undefined') {
+            window.removeEventListener('popstate', this.handleDrawerPopState);
+        }
     }
 }
