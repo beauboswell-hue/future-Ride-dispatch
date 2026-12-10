@@ -4,7 +4,8 @@ import { inject as service } from '@ember/service';
 import { action } from '@ember/object';
 import FleetListingComponent from './fleet-ops-sidebar/fleet-listing';
 import DriverListingComponent from './fleet-ops-sidebar/driver-listing';
-import TableViewLinkComponent from './fleet-ops-sidebar/table-view-link';
+import { getOwner } from '@ember/application';
+import LayoutViewLinkComponent, { ORDERS_INDEX_ROUTE } from './fleet-ops-sidebar/layout-view-link';
 
 export default class LayoutFleetOpsSidebarComponent extends Component {
     @service universe;
@@ -14,6 +15,7 @@ export default class LayoutFleetOpsSidebarComponent extends Component {
     @service abilities;
     @service appCache;
     @service currentUser;
+    @service hostRouter;
     @tracked routePrefix = 'console.fleet-ops.';
     @tracked isBookingDrawerOpen = false;
     @tracked menuPanels = [];
@@ -86,7 +88,11 @@ export default class LayoutFleetOpsSidebarComponent extends Component {
                 priority: 4,
                 title: 'Booking',
                 icon: 'calendar-plus',
+                elementId: 'ops-booking-button',
+                sidebarKey: 'orders-booking',
                 onClick: this.onClickBooking,
+                renderComponentInPlace: true,
+                component: LayoutViewLinkComponent,
                 permission: 'fleet-ops list order',
                 visible: this.abilities.can('fleet-ops see order'),
             },
@@ -94,13 +100,34 @@ export default class LayoutFleetOpsSidebarComponent extends Component {
                 priority: 5,
                 title: 'Table',
                 icon: 'table-list',
+                layout: 'table',
                 renderComponentInPlace: true,
-                component: TableViewLinkComponent,
+                component: LayoutViewLinkComponent,
                 permission: 'fleet-ops list order',
                 visible: this.abilities.can('fleet-ops see order'),
             },
             {
                 priority: 6,
+                title: 'Map',
+                icon: 'map',
+                layout: 'map',
+                renderComponentInPlace: true,
+                component: LayoutViewLinkComponent,
+                permission: 'fleet-ops list order',
+                visible: this.abilities.can('fleet-ops see order'),
+            },
+            {
+                priority: 7,
+                title: 'Board',
+                icon: 'table-columns',
+                layout: 'kanban',
+                renderComponentInPlace: true,
+                component: LayoutViewLinkComponent,
+                permission: 'fleet-ops list order',
+                visible: this.abilities.can('fleet-ops see order'),
+            },
+            {
+                priority: 8,
                 intl: 'menu.order-config',
                 title: this.intl.t('menu.order-config'),
                 icon: 'diagram-project',
@@ -109,7 +136,7 @@ export default class LayoutFleetOpsSidebarComponent extends Component {
                 visible: this.abilities.can('fleet-ops see order-config'),
             },
             {
-                priority: 7,
+                priority: 9,
                 intl: 'menu.service-rates',
                 title: this.intl.t('menu.service-rates'),
                 icon: 'file-invoice-dollar',
@@ -453,16 +480,14 @@ export default class LayoutFleetOpsSidebarComponent extends Component {
     }
 
     /**
-     * Action handler for opening the Booking portal or drawer.
+     * Sidebar Booking. On the Orders view it toggles that route's drawer (the one with the phone layout
+     * and Back-button handling); elsewhere it falls back to this sidebar's own drawer, so other pages stay put.
      */
     @action onClickBooking() {
-        const topbarBookingBtn =
-            document.getElementById('ops-booking-button') ||
-            Array.from(document.querySelectorAll('button')).find(
-                (b) => b.innerText && (b.innerText.trim() === 'Booking' || b.innerText.includes('Future Limo')) && !b.closest('.next-sidebar')
-            );
-        if (topbarBookingBtn) {
-            topbarBookingBtn.click();
+        const ordersController = getOwner(this).lookup('controller:operations/orders/index');
+        const onOrders = (this.hostRouter.currentRouteName ?? '').startsWith(ORDERS_INDEX_ROUTE);
+        if (onOrders && typeof ordersController?.toggleFutureLimoDrawer === 'function') {
+            ordersController.toggleFutureLimoDrawer();
             return;
         }
 

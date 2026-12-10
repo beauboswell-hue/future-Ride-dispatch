@@ -37,11 +37,8 @@ console.log('✓ operations/dispatch-grid.hbs compiled');
 const operationsOrdersIndexHbs = `<MapContainer::Topbar class="next-topbar-{{this.layout}}">
     <MapContainer::ViewSwitch>
         <FaIcon @icon="layer-group" class="mr-2 text-gray-400 dark:text-gray-600" />
-        <button type="button" id="ops-map-view-button" class="{{if (eq this.layout 'map') 'active'}}" {{on "click" (fn this.changeLayout "map")}}>{{t "common.map"}}</button>
-        {{!-- Table moved to the Operations sidebar (Layout::FleetOpsSidebar::TableViewLink); ?layout=table still works. --}}
-        <button type="button" id="ops-kanban-view-button" class="{{if (eq this.layout 'kanban') 'active'}}" {{on "click" (fn this.changeLayout "kanban")}}>{{t "common.board"}}</button>
+        {{!-- Booking, Table, Map and Board live in the Operations sidebar (Layout::FleetOpsSidebar::LayoutViewLink); ?layout=table|map|kanban still works. --}}
         <button type="button" id="ops-grid-view-button" class="{{if (eq this.layout 'grid') 'active'}} ops-grid-view-button" {{on "click" (fn this.changeLayout "grid")}}>Dispatch Grid</button>
-        <Button id="ops-booking-button" @icon="calendar-plus" @onClick={{this.toggleFutureLimoDrawer}} @size="sm" @text="Booking" @type="default" class="ml-2 ops-booking-button" />
     </MapContainer::ViewSwitch>
 </MapContainer::Topbar>
 

@@ -1,0 +1,14 @@
+{{#if @visible}}
+    <a
+        href="javascript:;"
+        id={{@menuItem.elementId}}
+        class="next-nav-item fleet-ops-sidebar-layout-link {{if this.isActive 'active'}}"
+        data-sidebar-item={{this.sidebarKey}}
+        {{on "click" this.open}}
+    >
+        <div class="next-nav-item-icon-container">
+            <FaIcon @icon={{or @icon "table-list"}} @size="xs" />
+        </div>
+        <div class="truncate w-10/12">{{@title}}</div>
+    </a>
+{{/if}}
