@@ -3,8 +3,11 @@
 namespace App\Services\AiDispatch;
 
 use Carbon\Carbon;
+use App\Services\BookingPlaceResolver;
+use Fleetbase\FleetOps\Models\Contact;
 use Fleetbase\FleetOps\Models\Driver;
 use Fleetbase\FleetOps\Models\Order;
+use Fleetbase\FleetOps\Models\Place;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
@@ -37,10 +40,26 @@ class DispatchTools
     /** @var array<string, array> referenced order cards keyed by public_id */
     protected array $referenced = [];
 
-    public function __construct(string $companyUuid, ?string $timezone = null)
+    /** @var array<int, array> pending (unconfirmed) write actions prepared this turn */
+    protected array $pending = [];
+
+    protected ?DispatchActions $actions = null;
+
+    public function __construct(string $companyUuid, ?string $timezone = null, ?string $userUuid = null)
     {
         $this->companyUuid = $companyUuid;
         $this->timezone    = $timezone && in_array($timezone, timezone_identifiers_list(), true) ? $timezone : 'UTC';
+        if ($userUuid) {
+            $this->actions = new DispatchActions($companyUuid, $userUuid, $this->timezone);
+        }
+    }
+
+    /**
+     * Pending action cards prepared during this request (shown with Approve / Cancel).
+     */
+    public function pendingActions(): array
+    {
+        return $this->pending;
     }
 
     public function timezone(): string
@@ -98,6 +117,69 @@ class DispatchTools
                 ],
             ],
             [
+                'name'        => 'search_customers',
+                'description' => 'Find existing customers (contacts) by name, phone or email. Use before creating an order to reuse a known customer\'s details.',
+                'parameters'  => [
+                    'type'       => 'object',
+                    'properties' => ['query' => ['type' => 'string', 'description' => 'Name, phone or email fragment (min 2 characters).']],
+                    'required'   => ['query'],
+                ],
+            ],
+            [
+                'name'        => 'find_places',
+                'description' => 'Look up saved places and known airports by name or address fragment (e.g. "JFK", "Newark", "Hilton"). Returns full addresses to use in an order.',
+                'parameters'  => [
+                    'type'       => 'object',
+                    'properties' => ['query' => ['type' => 'string', 'description' => 'Place name, airport code or address fragment.']],
+                    'required'   => ['query'],
+                ],
+            ],
+            [
+                'name'        => 'prepare_create_order',
+                'description' => 'PREPARE (does not save) a new trip. Validates the details and returns a confirmation card the dispatcher must approve. Required: passenger_name, passenger_phone or passenger_email, pickup_datetime, pickup_address, dropoff_address. If anything required is missing or invalid, ask the dispatcher instead of guessing.',
+                'parameters'  => [
+                    'type'       => 'object',
+                    'properties' => [
+                        'passenger_name'  => ['type' => 'string'],
+                        'passenger_phone' => ['type' => 'string', 'description' => 'Phone number; US numbers may omit +1.'],
+                        'passenger_email' => ['type' => 'string'],
+                        'pickup_datetime' => ['type' => 'string', 'description' => 'Pickup in company local time, YYYY-MM-DD HH:MM (24h).'],
+                        'pickup_address'  => ['type' => 'string', 'description' => 'Full street address or airport name.'],
+                        'dropoff_address' => ['type' => 'string', 'description' => 'Full street address or airport name.'],
+                        'vehicle_type'    => ['type' => 'string', 'description' => 'e.g. Sedan, SUV, Sprinter.'],
+                        'passenger_count' => ['type' => 'integer'],
+                        'luggage_count'   => ['type' => 'integer'],
+                        'flight_number'   => ['type' => 'string', 'description' => 'Airline flight number, e.g. AA1234.'],
+                        'notes'           => ['type' => 'string'],
+                    ],
+                    'required'   => ['passenger_name', 'pickup_datetime', 'pickup_address', 'dropoff_address'],
+                ],
+            ],
+            [
+                'name'        => 'prepare_assign_driver',
+                'description' => 'PREPARE (does not save) assigning an active driver/chauffeur to an order. Returns a confirmation card the dispatcher must approve.',
+                'parameters'  => [
+                    'type'       => 'object',
+                    'properties' => [
+                        'order_id' => ['type' => 'string', 'description' => 'Order public_id / confirmation number.'],
+                        'driver'   => ['type' => 'string', 'description' => 'Driver name (full or partial) or driver public_id.'],
+                    ],
+                    'required'   => ['order_id', 'driver'],
+                ],
+            ],
+            [
+                'name'        => 'prepare_update_order_status',
+                'description' => 'PREPARE (does not save) a status change for an order. Returns a confirmation card the dispatcher must approve. Allowed moves follow the order workflow (created → dispatched → en_route → on_location → pob → completed; canceled from most states).',
+                'parameters'  => [
+                    'type'       => 'object',
+                    'properties' => [
+                        'order_id' => ['type' => 'string', 'description' => 'Order public_id / confirmation number.'],
+                        'status'   => ['type' => 'string', 'description' => 'dispatched, en_route, on_location, pob, completed or canceled.'],
+                    ],
+                    'required'   => ['order_id', 'status'],
+                ],
+            ],
+            [
                 'name'        => 'get_drivers_status',
                 'description' => 'List the company\'s drivers with their online/availability status, current job, and the orders assigned to each of them on a date.',
                 'parameters'  => [
@@ -121,6 +203,11 @@ class DispatchTools
                 'get_orders_by_status_or_date' => $this->getOrdersByStatusOrDate($input['date'] ?? null, $input['status'] ?? null),
                 'lookup_order'                 => $this->lookupOrder((string) ($input['public_id'] ?? '')),
                 'get_drivers_status'           => $this->getDriversStatus($input['date'] ?? null),
+                'search_customers'             => $this->searchCustomers((string) ($input['query'] ?? '')),
+                'find_places'                  => $this->findPlaces((string) ($input['query'] ?? '')),
+                'prepare_create_order',
+                'prepare_assign_driver',
+                'prepare_update_order_status'  => $this->prepare($name, $input),
                 default                        => ['error' => "Unknown tool: {$name}"],
             };
         } catch (\InvalidArgumentException $e) {
@@ -292,6 +379,80 @@ class DispatchTools
             'count'    => $rows->count(),
             'drivers'  => $rows->all(),
         ];
+    }
+
+    public function searchCustomers(string $query): array
+    {
+        $query = trim($query);
+        if (Str::length($query) < 2) {
+            throw new \InvalidArgumentException('query must be at least 2 characters.');
+        }
+        $like   = '%' . addcslashes(Str::limit($query, 80, ''), '%_\\') . '%';
+        $digits = preg_replace('/\D+/', '', $query);
+
+        $rows = Contact::where('company_uuid', $this->companyUuid)
+            ->where('type', 'customer')
+            ->where(function (Builder $q) use ($like, $digits) {
+                $q->where('name', 'like', $like)->orWhere('email', 'like', $like);
+                if (strlen($digits) >= 4) {
+                    $q->orWhere('phone', 'like', '%' . $digits . '%');
+                }
+            })
+            ->limit(10)
+            ->get(['public_id', 'name', 'phone', 'email']);
+
+        return ['count' => $rows->count(), 'customers' => $rows->toArray()];
+    }
+
+    public function findPlaces(string $query): array
+    {
+        $query = trim($query);
+        if (Str::length($query) < 2) {
+            throw new \InvalidArgumentException('query must be at least 2 characters.');
+        }
+
+        $airports = [];
+        foreach (BookingPlaceResolver::AIRPORTS as $code => $a) {
+            if (Str::contains(Str::lower($a['name'] . ' ' . $code . ' ' . $a['city']), Str::lower($query)) || BookingPlaceResolver::detectAirport($query) === $code) {
+                $airports[] = ['code' => $code, 'name' => $a['name'], 'address' => "{$a['street1']}, {$a['city']}, {$a['province']} {$a['postal_code']}"];
+            }
+        }
+
+        $like  = '%' . addcslashes(Str::limit($query, 80, ''), '%_\\') . '%';
+        $saved = Place::where('company_uuid', $this->companyUuid)
+            ->where(function (Builder $q) use ($like) {
+                $q->where('name', 'like', $like)->orWhere('street1', 'like', $like)->orWhere('city', 'like', $like);
+            })
+            ->limit(10)
+            ->get()
+            ->map(fn ($p) => ['public_id' => $p->public_id, 'address' => $this->placeLabel($p)])
+            ->unique('address')
+            ->values()
+            ->all();
+
+        return ['airports' => $airports, 'saved_places' => $saved];
+    }
+
+    protected function prepare(string $tool, array $input): array
+    {
+        if (!$this->actions) {
+            return ['error' => 'Write actions are unavailable for this session.'];
+        }
+        if (count($this->pending) >= 3) {
+            return ['error' => 'Too many actions prepared in one reply; let the dispatcher confirm these first.'];
+        }
+
+        $result = match ($tool) {
+            'prepare_create_order'        => $this->actions->prepareCreateOrder($input),
+            'prepare_assign_driver'       => $this->actions->prepareAssignDriver($input),
+            'prepare_update_order_status' => $this->actions->prepareUpdateOrderStatus($input),
+        };
+
+        if (!empty($result['pending_action'])) {
+            $this->pending[] = $result['pending_action'];
+        }
+
+        return $result;
     }
 
     // ---------------------------------------------------------------- helpers

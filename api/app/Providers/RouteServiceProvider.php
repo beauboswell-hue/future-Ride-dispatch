@@ -75,6 +75,12 @@ class RouteServiceProvider extends ServiceProvider
                     [\App\Http\Controllers\AiDispatchController::class, 'chat']
                 )->middleware(['fleetbase.protected', 'throttle:30,1']);
 
+                // AI dispatch assistant: approve / cancel a prepared ("pending") write action.
+                Route::post(
+                    'int/v1/ai/dispatch-assistant/confirm',
+                    [\App\Http\Controllers\AiDispatchController::class, 'confirm']
+                )->middleware(['fleetbase.protected', 'throttle:20,1']);
+
                 // Dispatch Grid right-click menu, Phase 2 (Email, App Dispatch, Settle Payment, Fax).
                 Route::prefix('int/v1/dispatch-grid')
                     ->middleware(['api', 'fleetbase.protected'])

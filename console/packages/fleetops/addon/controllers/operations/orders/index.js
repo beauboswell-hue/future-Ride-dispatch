@@ -485,6 +485,30 @@ export default class OperationsOrdersIndexController extends Controller {
         return /^\d{4}-\d{2}-\d{2}$/.test(this.date || '') ? this.date : null;
     }
 
+    /**
+     * After an approved Ask AI action: show the order's day in the grid, reload
+     * the orders, then highlight the affected row.
+     */
+    @action
+    async onAiActionExecuted(result = {}) {
+        if (this.layout !== 'grid') {
+            this.changeLayout('grid');
+        }
+        if (/^\d{4}-\d{2}-\d{2}$/.test(result.date || '')) {
+            const now = new Date();
+            const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+            this.setGridDate(result.date === today ? null : result.date);
+        }
+        try {
+            await this.orderActions.refresh();
+        } catch {
+            // A failed refresh shouldn't hide the success; live socket updates will catch up.
+        }
+        if (result.order_public_id) {
+            this.aiFocusRequest = { publicId: result.order_public_id, at: Date.now() };
+        }
+    }
+
     /** Highlight the order's grid row and open the existing order details drawer. */
     @action
     openOrderFromAi(publicId) {

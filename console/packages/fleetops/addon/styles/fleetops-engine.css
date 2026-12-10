@@ -5508,6 +5508,176 @@ body[data-theme='dark'] .ai-dispatch-drawer,
     flex-shrink: 0;
 }
 .ai-dispatch-send:disabled { opacity: 0.4; cursor: not-allowed; }
+
+/* ---- Ask AI Phase 2: header toggles, voice input, confirmation cards ---- */
+
+.ai-dispatch-icon-btn.is-active { color: var(--ai-accent); background: var(--ai-accent-soft); }
+
+.ai-dispatch-mic-group {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.2rem;
+    flex-shrink: 0;
+}
+.ai-dispatch-mic {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.1rem;
+    height: 2.1rem;
+    border-radius: 9999px;
+    border: 1px solid var(--ai-border);
+    background: var(--ai-bg);
+    color: var(--ai-text);
+    touch-action: none;
+    -webkit-user-select: none;
+    user-select: none;
+}
+.ai-dispatch-mic:hover { border-color: var(--ai-accent); color: var(--ai-accent); }
+.ai-dispatch-mic.is-listening {
+    background: #dc2626;
+    border-color: #dc2626;
+    color: #ffffff;
+    animation: ai-dispatch-mic-pulse 1.2s ease-out infinite;
+}
+.ai-dispatch-mic:disabled { opacity: 0.4; cursor: not-allowed; }
+@keyframes ai-dispatch-mic-pulse {
+    0% { box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.45); }
+    100% { box-shadow: 0 0 0 10px rgba(220, 38, 38, 0); }
+}
+.ai-dispatch-autosend {
+    font-size: 0.58rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    padding: 0.05rem 0.3rem;
+    border-radius: 0.25rem;
+    border: 1px solid var(--ai-border);
+    color: var(--ai-text-muted);
+    background: var(--ai-bg);
+    line-height: 1.2;
+}
+.ai-dispatch-autosend.is-active { color: #ffffff; background: var(--ai-accent); border-color: var(--ai-accent); }
+.ai-dispatch-drawer__composer.is-listening .ai-dispatch-input { border-color: #dc2626; box-shadow: 0 0 0 1px #dc2626; }
+
+.ai-dispatch-voice-error {
+    font-size: 0.72rem;
+    color: #991b1b;
+    background: #fef2f2;
+    border-top: 1px solid #fecaca;
+    padding: 0.35rem 0.75rem;
+    flex-shrink: 0;
+}
+
+.ai-dispatch-action {
+    align-self: stretch;
+    background: var(--ai-bg);
+    border: 1px solid #f59e0b;
+    border-left-width: 4px;
+    border-radius: 0.6rem;
+    padding: 0.6rem 0.7rem;
+    font-size: 0.78rem;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+}
+.ai-dispatch-action[data-state='done'] { border-color: #16a34a; }
+.ai-dispatch-action[data-state='canceled'] { border-color: var(--ai-border); opacity: 0.75; }
+.ai-dispatch-action[data-state='error'] { border-color: #dc2626; }
+.ai-dispatch-action__head { display: flex; align-items: center; color: var(--ai-text); }
+.ai-dispatch-action__badge {
+    margin-left: auto;
+    font-size: 0.6rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: #92400e;
+    background: #fef3c7;
+    border: 1px solid #fcd34d;
+    border-radius: 0.25rem;
+    padding: 0.05rem 0.35rem;
+}
+.ai-dispatch-action__summary { margin: 0.35rem 0 0.45rem; color: var(--ai-text); }
+.ai-dispatch-action__fields {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: 0.15rem 0.6rem;
+    margin: 0;
+}
+.ai-dispatch-action__fields dt { color: var(--ai-text-muted); font-weight: 600; }
+.ai-dispatch-action__fields dd { margin: 0; color: var(--ai-text); overflow-wrap: anywhere; }
+.ai-dispatch-action__warnings {
+    list-style: none;
+    margin: 0.5rem 0 0;
+    padding: 0.4rem 0.5rem;
+    background: #fffbeb;
+    border: 1px solid #fde68a;
+    border-radius: 0.375rem;
+    color: #92400e;
+    font-size: 0.72rem;
+}
+.ai-dispatch-action__warnings li + li { margin-top: 0.2rem; }
+.ai-dispatch-action__effects { margin-top: 0.45rem; font-size: 0.68rem; color: var(--ai-text-muted); }
+.ai-dispatch-action__buttons { display: flex; gap: 0.5rem; margin-top: 0.6rem; }
+.ai-dispatch-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 2.1rem;
+    padding: 0.35rem 0.8rem;
+    border-radius: 0.45rem;
+    font-size: 0.76rem;
+    font-weight: 700;
+}
+.ai-dispatch-btn:disabled { opacity: 0.6; cursor: progress; }
+.ai-dispatch-btn--approve { flex: 1 1 auto; color: #ffffff; background: #16a34a; }
+.ai-dispatch-btn--approve:hover:not(:disabled) { background: #15803d; }
+.ai-dispatch-btn--cancel { color: var(--ai-text); background: var(--ai-bg); border: 1px solid var(--ai-border); }
+.ai-dispatch-btn--cancel:hover:not(:disabled) { border-color: #dc2626; color: #dc2626; }
+.ai-dispatch-action__result {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    margin-top: 0.55rem;
+    font-weight: 600;
+    font-size: 0.75rem;
+}
+.ai-dispatch-action__result.is-done { color: #166534; }
+.ai-dispatch-action__result.is-canceled { color: var(--ai-text-muted); }
+.ai-dispatch-action__result.is-error { color: #991b1b; }
+
+/* Phones: the assistant takes the whole screen, with thumb-sized controls. */
+@media (max-width: 639px) {
+    .ai-dispatch-drawer {
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        max-width: 100%;
+        flex-basis: auto;
+        height: 100%;
+        height: 100dvh;
+        border-left: 0;
+        box-shadow: none;
+        z-index: 9990;
+        padding-top: env(safe-area-inset-top);
+    }
+    .ai-dispatch-drawer__header { padding: 0.5rem 0.75rem; }
+    .ai-dispatch-icon-btn { width: 2.75rem; height: 2.75rem; font-size: 1rem; }
+    .ai-dispatch-msg { font-size: 0.9rem; max-width: 96%; }
+    .ai-dispatch-suggestion { min-height: 2.75rem; font-size: 0.85rem; }
+    .ai-dispatch-drawer__composer {
+        padding: 0.6rem 0.75rem calc(0.6rem + env(safe-area-inset-bottom));
+        align-items: center;
+    }
+    .ai-dispatch-input { font-size: 16px; /* stops iOS zooming on focus */ }
+    .ai-dispatch-mic,
+    .ai-dispatch-send { width: 2.9rem; height: 2.9rem; font-size: 1.05rem; }
+    .ai-dispatch-autosend { font-size: 0.65rem; padding: 0.15rem 0.4rem; }
+    .ai-dispatch-btn { min-height: 2.9rem; font-size: 0.9rem; }
+    .ai-dispatch-open-btn { min-height: 2.5rem; padding: 0.4rem 0.7rem; font-size: 0.8rem; }
+    .ai-dispatch-order-link { padding: 0.15rem 0.35rem; }
+    .ai-dispatch-action { font-size: 0.85rem; }
+}
 =======
 /* Booking (future.limo) slide-over drawer: edge-to-edge on phones, unchanged desktop sizing from 640px up.
    Doubled class selectors beat the same-specificity w-full/max-w-full/pl-0 utilities regardless of load order.

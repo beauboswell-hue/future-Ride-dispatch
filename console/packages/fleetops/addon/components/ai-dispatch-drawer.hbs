@@ -7,10 +7,22 @@
             </div>
             <div class="min-w-0">
                 <div class="text-sm font-bold text-gray-900 leading-tight">Ask AI</div>
-                <div class="text-[11px] text-gray-500 leading-tight truncate">Read-only dispatch assistant · Alt + L</div>
+                <div class="text-[11px] text-gray-500 leading-tight truncate">Dispatch assistant · Alt + L</div>
             </div>
         </div>
         <div class="flex items-center space-x-1 shrink-0">
+            {{#if this.canSpeak}}
+                <button
+                    type="button"
+                    class="ai-dispatch-icon-btn {{if this.speakReplies 'is-active'}}"
+                    title={{if this.speakReplies "Voice replies on" "Voice replies off"}}
+                    aria-label="Speak replies aloud"
+                    aria-pressed={{if this.speakReplies "true" "false"}}
+                    {{on "click" this.toggleSpeakReplies}}
+                >
+                    <FaIcon @icon={{if this.speakReplies "volume-high" "volume-xmark"}} />
+                </button>
+            {{/if}}
             {{#if this.hasMessages}}
                 <button type="button" class="ai-dispatch-icon-btn" title="New conversation" aria-label="New conversation" {{on "click" this.clearConversation}}>
                     <FaIcon @icon="rotate-left" />
@@ -86,6 +98,62 @@
                         {{/each}}
                     </div>
                 {{/if}}
+                {{#each message.actions as |pending|}}
+                    <div class="ai-dispatch-action" data-state={{pending.state}} data-type={{pending.type}} role="group" aria-label={{pending.title}}>
+                        <div class="ai-dispatch-action__head">
+                            <FaIcon @icon={{this.actionIcon pending.type}} class="mr-2" />
+                            <span class="font-bold">{{pending.title}}</span>
+                            {{#if (eq pending.state "pending")}}<span class="ai-dispatch-action__badge">Needs approval</span>{{/if}}
+                        </div>
+                        <p class="ai-dispatch-action__summary">{{pending.summary}}</p>
+                        <dl class="ai-dispatch-action__fields">
+                            {{#each pending.fields as |field|}}
+                                <dt>{{field.label}}</dt>
+                                <dd>{{field.value}}</dd>
+                            {{/each}}
+                        </dl>
+                        {{#if pending.warnings.length}}
+                            <ul class="ai-dispatch-action__warnings">
+                                {{#each pending.warnings as |warning|}}
+                                    <li><FaIcon @icon="triangle-exclamation" class="mr-1.5" />{{warning}}</li>
+                                {{/each}}
+                            </ul>
+                        {{/if}}
+                        {{#if pending.effects.length}}
+                            <div class="ai-dispatch-action__effects">On approve: {{#each pending.effects as |effect index|}}{{if index " · "}}{{effect}}{{/each}}</div>
+                        {{/if}}
+
+                        {{#if (eq pending.state "done")}}
+                            <div class="ai-dispatch-action__result is-done">
+                                <span><FaIcon @icon="circle-check" class="mr-1.5" />{{pending.result}}</span>
+                                {{#if pending.resultOrderId}}
+                                    <button type="button" class="ai-dispatch-open-btn" {{on "click" (fn this.openOrder pending.resultOrderId)}}>
+                                        <FaIcon @icon="arrow-up-right-from-square" class="mr-1" />Open in Dispatch
+                                    </button>
+                                {{/if}}
+                            </div>
+                        {{else if (eq pending.state "canceled")}}
+                            <div class="ai-dispatch-action__result is-canceled"><FaIcon @icon="ban" class="mr-1.5" />Canceled. Nothing was changed.</div>
+                        {{else if (eq pending.state "error")}}
+                            <div class="ai-dispatch-action__result is-error"><FaIcon @icon="triangle-exclamation" class="mr-1.5" />{{pending.error}}</div>
+                        {{else if (this.isExpired pending)}}
+                            <div class="ai-dispatch-action__result is-canceled"><FaIcon @icon="clock" class="mr-1.5" />Expired. Ask the assistant to prepare it again.</div>
+                        {{else}}
+                            <div class="ai-dispatch-action__buttons">
+                                <button type="button" class="ai-dispatch-btn ai-dispatch-btn--cancel" disabled={{eq pending.state "executing"}} {{on "click" (fn this.cancelAction message pending)}}>
+                                    Cancel
+                                </button>
+                                <button type="button" class="ai-dispatch-btn ai-dispatch-btn--approve" disabled={{eq pending.state "executing"}} {{on "click" (fn this.approveAction message pending)}}>
+                                    {{#if (eq pending.state "executing")}}
+                                        <FaIcon @icon="spinner" @spin={{true}} class="mr-1.5" />Executing…
+                                    {{else}}
+                                        <FaIcon @icon="check" class="mr-1.5" />Approve &amp; Execute
+                                    {{/if}}
+                                </button>
+                            </div>
+                        {{/if}}
+                    </div>
+                {{/each}}
             {{/if}}
         {{/each}}
 
@@ -97,11 +165,42 @@
     </div>
 
     {{! Composer }}
-    <form class="ai-dispatch-drawer__composer" {{on "submit" this.preventAndSend}}>
+    {{#if this.voiceError}}
+        <div class="ai-dispatch-voice-error" role="alert"><FaIcon @icon="microphone-slash" class="mr-1.5" />{{this.voiceError}}</div>
+    {{/if}}
+    <form class="ai-dispatch-drawer__composer {{if this.isListening 'is-listening'}}" {{on "submit" this.preventAndSend}}>
+        {{#if this.canListen}}
+            <div class="ai-dispatch-mic-group">
+                {{! Push-to-talk must start on press, so pointerdown is intentional here. }}
+                {{! template-lint-disable no-pointer-down-event-binding }}
+                <button
+                    type="button"
+                    class="ai-dispatch-mic {{if this.isListening 'is-listening'}}"
+                    title={{if this.isListening "Stop listening" "Tap to talk, or hold and release"}}
+                    aria-label={{if this.isListening "Stop voice input" "Start voice input"}}
+                    aria-pressed={{if this.isListening "true" "false"}}
+                    disabled={{this.isLoading}}
+                    {{on "pointerdown" this.onMicPointerDown}}
+                    {{on "pointerup" this.onMicPointerUp}}
+                    {{on "pointerleave" this.onMicPointerUp}}
+                    {{on "keydown" this.onMicKeydown}}
+                >
+                    <FaIcon @icon={{if this.isListening "stop" "microphone"}} />
+                </button>
+                <button
+                    type="button"
+                    class="ai-dispatch-autosend {{if this.autoSend 'is-active'}}"
+                    title={{if this.autoSend "Auto-send after speaking: on" "Auto-send after speaking: off"}}
+                    aria-label="Auto-send after speaking"
+                    aria-pressed={{if this.autoSend "true" "false"}}
+                    {{on "click" this.toggleAutoSend}}
+                >Auto</button>
+            </div>
+        {{/if}}
         <textarea
             class="ai-dispatch-input"
             rows="2"
-            placeholder="Ask about trips, drivers, or a confirmation #"
+            placeholder={{if this.isListening "Listening…" "Ask, book a trip, assign a driver…"}}
             aria-label="Message the dispatch assistant"
             value={{this.draft}}
             disabled={{this.isLoading}}
