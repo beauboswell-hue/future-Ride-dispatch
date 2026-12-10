@@ -1,0 +1,456 @@
+<?php
+
+namespace App\Services\AiDispatch;
+
+use Carbon\Carbon;
+use Fleetbase\FleetOps\Models\Driver;
+use Fleetbase\FleetOps\Models\Order;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Arr;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Str;
+
+/**
+ * Read-only dispatch tools exposed to the AI assistant.
+ *
+ * Every query is built with Eloquent and hard-scoped to the company resolved
+ * from the authenticated session. Nothing here writes to the database and no
+ * model-supplied text is ever interpolated into SQL.
+ */
+class DispatchTools
+{
+    /** Statuses that mean the trip is over and no longer needs dispatch attention. */
+    public const TERMINAL_STATUSES = ['completed', 'canceled', 'cancelled', 'expired', 'failed'];
+
+    /** Statuses that mean the vehicle is actively working the trip. */
+    public const IN_PROGRESS_STATUSES = ['started', 'enroute_pickup', 'enroute', 'arrived', 'on_location', 'pob', 'passenger_on_board', 'in_progress', 'driver_enroute'];
+
+    /** Statuses that mean the trip has not started yet. */
+    public const UPCOMING_STATUSES = ['created', 'pending', 'dispatched', 'assigned', 'scheduled'];
+
+    /** Hard cap on rows returned from a single tool call (keeps prompts small). */
+    protected const MAX_ROWS = 50;
+
+    protected string $companyUuid;
+    protected string $timezone;
+
+    /** @var array<string, array> referenced order cards keyed by public_id */
+    protected array $referenced = [];
+
+    public function __construct(string $companyUuid, ?string $timezone = null)
+    {
+        $this->companyUuid = $companyUuid;
+        $this->timezone    = $timezone && in_array($timezone, timezone_identifiers_list(), true) ? $timezone : 'UTC';
+    }
+
+    public function timezone(): string
+    {
+        return $this->timezone;
+    }
+
+    /**
+     * Provider-neutral tool definitions (JSON Schema).
+     */
+    public function definitions(): array
+    {
+        $date = [
+            'type'        => 'string',
+            'description' => 'Calendar date in the company timezone as YYYY-MM-DD, or the words "today", "tomorrow" or "yesterday". Defaults to today.',
+        ];
+
+        return [
+            [
+                'name'        => 'get_unassigned_orders',
+                'description' => 'List orders scheduled on a date that have no driver assigned yet (excluding completed/canceled), ordered by scheduled pickup time. Returns public_id, pickup time, pickup/dropoff addresses, passenger and luggage counts, and status.',
+                'parameters'  => [
+                    'type'       => 'object',
+                    'properties' => ['date' => $date],
+                    'required'   => [],
+                ],
+            ],
+            [
+                'name'        => 'get_orders_by_status_or_date',
+                'description' => 'List orders scheduled on a date, filtered by a status group. Use "active" for everything not finished, "in_progress" for trips currently underway, "upcoming" for trips not yet started, "completed", "canceled", "all", or an exact Fleetbase status code such as "pob" or "enroute_pickup".',
+                'parameters'  => [
+                    'type'       => 'object',
+                    'properties' => [
+                        'date'   => $date,
+                        'status' => [
+                            'type'        => 'string',
+                            'description' => 'Status group (active, in_progress, upcoming, completed, canceled, all) or an exact status code. Defaults to active.',
+                        ],
+                    ],
+                    'required'   => [],
+                ],
+            ],
+            [
+                'name'        => 'lookup_order',
+                'description' => 'Get full details for one order by its confirmation number / public_id (e.g. order_hfL5KWnBuA) or internal id.',
+                'parameters'  => [
+                    'type'       => 'object',
+                    'properties' => [
+                        'public_id' => [
+                            'type'        => 'string',
+                            'description' => 'The order public_id, confirmation number, or internal id.',
+                        ],
+                    ],
+                    'required'   => ['public_id'],
+                ],
+            ],
+            [
+                'name'        => 'get_drivers_status',
+                'description' => 'List the company\'s drivers with their online/availability status, current job, and the orders assigned to each of them on a date.',
+                'parameters'  => [
+                    'type'       => 'object',
+                    'properties' => ['date' => $date],
+                    'required'   => [],
+                ],
+            ],
+        ];
+    }
+
+    /**
+     * Execute a tool by name. Always returns a JSON-serialisable array; errors
+     * are returned as ['error' => ...] so the model can recover.
+     */
+    public function execute(string $name, array $input): array
+    {
+        try {
+            return match ($name) {
+                'get_unassigned_orders'        => $this->getUnassignedOrders($input['date'] ?? null),
+                'get_orders_by_status_or_date' => $this->getOrdersByStatusOrDate($input['date'] ?? null, $input['status'] ?? null),
+                'lookup_order'                 => $this->lookupOrder((string) ($input['public_id'] ?? '')),
+                'get_drivers_status'           => $this->getDriversStatus($input['date'] ?? null),
+                default                        => ['error' => "Unknown tool: {$name}"],
+            };
+        } catch (\InvalidArgumentException $e) {
+            return ['error' => $e->getMessage()];
+        }
+    }
+
+    /**
+     * Order cards collected from tool calls, for the frontend.
+     */
+    public function referencedOrders(): array
+    {
+        return array_values($this->referenced);
+    }
+
+    // ------------------------------------------------------------------ tools
+
+    public function getUnassignedOrders(?string $date): array
+    {
+        [$start, $end, $label] = $this->resolveDay($date);
+
+        $orders = $this->scheduledBetween($this->baseQuery(), $start, $end)
+            ->whereNull('driver_assigned_uuid')
+            ->whereNotIn('status', self::TERMINAL_STATUSES)
+            ->orderByRaw('COALESCE(scheduled_at, created_at) asc')
+            ->limit(self::MAX_ROWS)
+            ->get();
+
+        return [
+            'date'     => $label,
+            'timezone' => $this->timezone,
+            'count'    => $orders->count(),
+            'orders'   => $orders->map(fn (Order $o) => $this->summarize($o))->all(),
+        ];
+    }
+
+    public function getOrdersByStatusOrDate(?string $date, ?string $status): array
+    {
+        [$start, $end, $label] = $this->resolveDay($date);
+        $status                = Str::lower(trim((string) ($status ?: 'active')));
+
+        $query = $this->scheduledBetween($this->baseQuery(), $start, $end);
+
+        switch ($status) {
+            case 'all':
+                break;
+            case 'active':
+            case 'open':
+                $query->whereNotIn('status', self::TERMINAL_STATUSES);
+                break;
+            case 'in_progress':
+            case 'in-progress':
+            case 'underway':
+                $query->where(function (Builder $q) {
+                    $q->whereIn('status', self::IN_PROGRESS_STATUSES)
+                        ->orWhere(function (Builder $q) {
+                            $q->where('started', 1)->whereNotIn('status', self::TERMINAL_STATUSES);
+                        });
+                });
+                break;
+            case 'upcoming':
+                $query->whereIn('status', self::UPCOMING_STATUSES)->where(function (Builder $q) {
+                    $q->whereNull('started')->orWhere('started', 0);
+                });
+                break;
+            case 'canceled':
+            case 'cancelled':
+                $query->whereIn('status', ['canceled', 'cancelled']);
+                break;
+            default:
+                // Exact status code; only allow a safe slug-shaped value.
+                if (!preg_match('/^[a-z0-9_\-]{1,64}$/', $status)) {
+                    throw new \InvalidArgumentException('Invalid status value.');
+                }
+                $query->where('status', $status);
+        }
+
+        $orders = $query->orderByRaw('COALESCE(scheduled_at, created_at) asc')->limit(self::MAX_ROWS)->get();
+
+        return [
+            'date'     => $label,
+            'timezone' => $this->timezone,
+            'status'   => $status,
+            'count'    => $orders->count(),
+            'orders'   => $orders->map(fn (Order $o) => $this->summarize($o))->all(),
+        ];
+    }
+
+    public function lookupOrder(string $publicId): array
+    {
+        $publicId = trim($publicId);
+        if ($publicId === '' || Str::length($publicId) > 191) {
+            throw new \InvalidArgumentException('A public_id is required.');
+        }
+
+        $order = $this->baseQuery()
+            ->where(function (Builder $q) use ($publicId) {
+                $q->where('public_id', $publicId)->orWhere('internal_id', $publicId);
+                // Allow the bare suffix ("hfL5KWnBuA") for "order_hfL5KWnBuA".
+                if (!Str::startsWith($publicId, 'order_')) {
+                    $q->orWhere('public_id', 'order_' . $publicId);
+                }
+            })
+            ->first();
+
+        if (!$order) {
+            return ['found' => false, 'public_id' => $publicId];
+        }
+
+        $summary = $this->summarize($order);
+        $meta    = $this->metaSources($order);
+
+        return [
+            'found' => true,
+            'order' => array_merge($summary, [
+                'internal_id'      => $order->internal_id,
+                'type'             => $order->type,
+                'dispatched'       => (bool) $order->dispatched,
+                'dispatched_at'    => $this->isoLocal($order->dispatched_at),
+                'started'          => (bool) $order->started,
+                'started_at'       => $this->isoLocal($order->started_at),
+                'created_at'       => $this->isoLocal($order->created_at),
+                'passenger_phone'  => $this->firstMeta($meta, ['passenger_phone', 'customer_phone', 'phone']),
+                'vehicle_type'     => $this->firstMeta($meta, ['vehicle_selection', 'vehicle_type', 'vehicle']),
+                'child_seats'      => $this->firstMeta($meta, ['child_seats', 'seats', 'child_seat_count']),
+                'flight_number'    => $this->firstMeta($meta, ['flight_number', 'flight', 'flight_no']),
+                'vehicle_assigned' => $order->vehicleAssigned ? trim(($order->vehicleAssigned->display_name ?? '') ?: ($order->vehicleAssigned->plate_number ?? '')) : null,
+                'notes'            => $order->notes ? Str::limit($order->notes, 1500) : null,
+            ]),
+        ];
+    }
+
+    public function getDriversStatus(?string $date): array
+    {
+        [$start, $end, $label] = $this->resolveDay($date);
+
+        $drivers = Driver::where('company_uuid', $this->companyUuid)
+            ->with(['user', 'currentJob'])
+            ->limit(self::MAX_ROWS)
+            ->get();
+
+        $assigned = $this->scheduledBetween($this->baseQuery(), $start, $end)
+            ->whereIn('driver_assigned_uuid', $drivers->pluck('uuid')->filter()->all())
+            ->whereNotIn('status', ['canceled', 'cancelled'])
+            ->orderByRaw('COALESCE(scheduled_at, created_at) asc')
+            ->get()
+            ->groupBy('driver_assigned_uuid');
+
+        $rows = $drivers->map(function (Driver $driver) use ($assigned) {
+            /** @var Collection $orders */
+            $orders = $assigned->get($driver->uuid, collect());
+
+            return [
+                'driver_id'      => $driver->public_id,
+                'name'           => data_get($driver, 'user.name') ?? 'Unnamed driver',
+                'online'         => (bool) $driver->online,
+                'status'         => $driver->status,
+                'current_status' => $driver->current_status,
+                'current_job'    => data_get($driver, 'currentJob.public_id'),
+                'orders_today'   => $orders->count(),
+                'open_orders'    => $orders->whereNotIn('status', self::TERMINAL_STATUSES)->count(),
+                'orders'         => $orders->map(fn (Order $o) => Arr::only($this->summarize($o), ['public_id', 'pickup_time', 'pickup_address', 'dropoff_address', 'status']))->values()->all(),
+            ];
+        })->sortByDesc('online')->values();
+
+        return [
+            'date'     => $label,
+            'timezone' => $this->timezone,
+            'count'    => $rows->count(),
+            'drivers'  => $rows->all(),
+        ];
+    }
+
+    // ---------------------------------------------------------------- helpers
+
+    /**
+     * Base order query, always scoped to the session company.
+     */
+    protected function baseQuery(): Builder
+    {
+        return Order::query()
+            ->where('company_uuid', $this->companyUuid)
+            ->with(['payload.pickup', 'payload.dropoff', 'payload.entities', 'driverAssigned', 'customer']);
+    }
+
+    /**
+     * Match the Dispatch Grid's date logic: scheduled_at if set, otherwise created_at.
+     */
+    protected function scheduledBetween(Builder $query, Carbon $start, Carbon $end): Builder
+    {
+        return $query->where(function (Builder $q) use ($start, $end) {
+            $q->whereBetween('scheduled_at', [$start, $end])
+                ->orWhere(function (Builder $q) use ($start, $end) {
+                    $q->whereNull('scheduled_at')->whereBetween('created_at', [$start, $end]);
+                });
+        });
+    }
+
+    /**
+     * Resolve a model-supplied date into a [startUtc, endUtc, label] window for that local day.
+     */
+    protected function resolveDay(?string $date): array
+    {
+        $date = Str::lower(trim((string) $date));
+        $now  = Carbon::now($this->timezone);
+
+        $day = match ($date) {
+            '', 'today'  => $now->copy(),
+            'tomorrow'   => $now->copy()->addDay(),
+            'yesterday'  => $now->copy()->subDay(),
+            default      => null,
+        };
+
+        if (!$day) {
+            if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) {
+                throw new \InvalidArgumentException('date must be YYYY-MM-DD, "today", "tomorrow" or "yesterday".');
+            }
+            try {
+                $day = Carbon::createFromFormat('Y-m-d', $date, $this->timezone);
+            } catch (\Throwable $e) {
+                throw new \InvalidArgumentException('Invalid date.');
+            }
+        }
+
+        $start = $day->copy()->startOfDay();
+        $end   = $day->copy()->endOfDay();
+
+        return [$start->copy()->utc(), $end->copy()->utc(), $start->toDateString()];
+    }
+
+    /**
+     * Compact order representation shared by every tool; also registers the order card.
+     */
+    protected function summarize(Order $order): array
+    {
+        $meta    = $this->metaSources($order);
+        $pickup  = data_get($order, 'payload.pickup');
+        $dropoff = data_get($order, 'payload.dropoff');
+        $when    = $order->scheduled_at ?? $order->created_at;
+
+        $row = [
+            'public_id'        => $order->public_id,
+            'pickup_time'      => $this->isoLocal($when),
+            'pickup_time_local'=> $when ? Carbon::parse($when)->setTimezone($this->timezone)->format('D M j, g:i A') : null,
+            'is_scheduled'     => (bool) $order->scheduled_at,
+            'status'           => $order->status,
+            'pickup_address'   => $this->placeLabel($pickup),
+            'dropoff_address'  => $this->placeLabel($dropoff),
+            'passenger_name'   => $this->firstMeta($meta, ['passenger_name', 'customer_name']) ?? data_get($order, 'customer.name'),
+            'passenger_count'  => $this->countFrom($meta, ['passenger_count', 'passengers', 'pax', 'pax_count', 'num_passengers'], $order->notes, ['/PASSENGERS?:\s*(\d+)/i', '/PAX:\s*(\d+)/i']),
+            'luggage_count'    => $this->countFrom($meta, ['luggage_count', 'luggage', 'bags', 'num_bags', 'bag_count', 'suitcases'], $order->notes, ['/LUGGAGE:\s*(\d+)/i', '/BAGS?:\s*(\d+)/i']),
+            'driver'           => data_get($order, 'driverAssigned.name'),
+        ];
+
+        $this->referenced[$order->public_id] = Arr::only($row, ['public_id', 'pickup_time', 'pickup_time_local', 'pickup_address', 'dropoff_address', 'status', 'passenger_name', 'driver']);
+
+        return $row;
+    }
+
+    protected function metaSources(Order $order): array
+    {
+        $sources = [];
+        foreach ([$order->meta, data_get($order, 'payload.meta'), data_get($order, 'payload.entities.0.meta')] as $m) {
+            if ($m instanceof \JsonSerializable || $m instanceof Collection) {
+                $m = json_decode(json_encode($m), true);
+            }
+            if (is_array($m)) {
+                $sources[] = $m;
+            }
+        }
+
+        return $sources;
+    }
+
+    protected function firstMeta(array $sources, array $keys): mixed
+    {
+        foreach ($keys as $key) {
+            foreach ($sources as $meta) {
+                $val = data_get($meta, $key);
+                if ($val !== null && $val !== '' && !in_array(Str::lower((string) (is_scalar($val) ? $val : '')), ['n/a', 'none', 'null', '-'], true)) {
+                    return is_scalar($val) ? $val : null;
+                }
+            }
+        }
+
+        return null;
+    }
+
+    protected function countFrom(array $sources, array $keys, ?string $notes, array $patterns): ?int
+    {
+        $val = $this->firstMeta($sources, $keys);
+        if (is_numeric($val)) {
+            return (int) $val;
+        }
+        if ($notes) {
+            foreach ($patterns as $pattern) {
+                if (preg_match($pattern, $notes, $m)) {
+                    return (int) $m[1];
+                }
+            }
+        }
+
+        return null;
+    }
+
+    protected function placeLabel($place): ?string
+    {
+        if (!$place) {
+            return null;
+        }
+        $address = $place->address ?? null;
+        if (!$address && method_exists($place, 'toAddressString')) {
+            $address = $place->toAddressString();
+        }
+        if (is_string($address)) {
+            $address = preg_replace('/^(pick\s*-?up|drop\s*-?off|return)\s+location\s*[-,:]\s*/i', '', trim($address)) ?: null;
+        }
+        $name = $place->name ?? null;
+        if ($name && preg_match('/^(pick\s*-?up|drop\s*-?off|return)\s+location$/i', trim($name))) {
+            $name = null; // generic placeholder names from web bookings
+        }
+        if ($name && $address && !Str::contains($address, $name)) {
+            return "{$name}, {$address}";
+        }
+
+        return $address ?: $name;
+    }
+
+    protected function isoLocal($value): ?string
+    {
+        return $value ? Carbon::parse($value)->setTimezone($this->timezone)->toIso8601String() : null;
+    }
+}

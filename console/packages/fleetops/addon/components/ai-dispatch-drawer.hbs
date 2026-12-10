@@ -1,0 +1,116 @@
+<aside class="ai-dispatch-drawer" aria-label="Ask AI dispatch assistant" ...attributes>
+    {{! Header }}
+    <div class="ai-dispatch-drawer__header">
+        <div class="flex items-center min-w-0">
+            <div class="flex items-center justify-center w-7 h-7 rounded-lg bg-indigo-50 text-indigo-600 border border-indigo-200 mr-2 shrink-0">
+                <FaIcon @icon="wand-magic-sparkles" class="text-xs" />
+            </div>
+            <div class="min-w-0">
+                <div class="text-sm font-bold text-gray-900 leading-tight">Ask AI</div>
+                <div class="text-[11px] text-gray-500 leading-tight truncate">Read-only dispatch assistant · Alt + L</div>
+            </div>
+        </div>
+        <div class="flex items-center space-x-1 shrink-0">
+            {{#if this.hasMessages}}
+                <button type="button" class="ai-dispatch-icon-btn" title="New conversation" aria-label="New conversation" {{on "click" this.clearConversation}}>
+                    <FaIcon @icon="rotate-left" />
+                </button>
+            {{/if}}
+            <button type="button" class="ai-dispatch-icon-btn" title="Close (Alt + L)" aria-label="Close Ask AI" {{on "click" @onClose}}>
+                <FaIcon @icon="times" />
+            </button>
+        </div>
+    </div>
+
+    {{! Conversation }}
+    <div class="ai-dispatch-drawer__body" {{did-insert this.registerScroll}} aria-live="polite">
+        {{#unless this.hasMessages}}
+            <div class="ai-dispatch-empty">
+                <p class="text-xs text-gray-600 mb-3">Ask about unassigned trips, what's on the road, a specific confirmation number, or driver workload.</p>
+                <div class="flex flex-col space-y-1.5">
+                    {{#each this.suggestions as |suggestion|}}
+                        <button type="button" class="ai-dispatch-suggestion" {{on "click" (fn this.useSuggestion suggestion)}}>
+                            <FaIcon @icon="arrow-right" class="text-[10px] mr-2 text-indigo-500" />{{suggestion}}
+                        </button>
+                    {{/each}}
+                </div>
+            </div>
+        {{/unless}}
+
+        {{#each this.messages as |message|}}
+            {{#if (eq message.role "user")}}
+                <div class="ai-dispatch-msg ai-dispatch-msg--user">{{message.content}}</div>
+            {{else if message.isError}}
+                <div class="ai-dispatch-msg ai-dispatch-msg--error">
+                    <FaIcon @icon="triangle-exclamation" class="mr-1.5" />{{message.content}}
+                </div>
+            {{else}}
+                {{! template-lint-disable no-invalid-interactive }}
+                <div class="ai-dispatch-msg ai-dispatch-msg--assistant" {{on "click" this.onMessageClick}}>
+                    {{message.html}}
+                </div>
+                {{#if message.orders.length}}
+                    <div class="ai-dispatch-cards">
+                        {{#each message.orders as |card|}}
+                            <div class="ai-dispatch-card" data-order-id={{card.public_id}}>
+                                <div class="flex items-center justify-between mb-1">
+                                    <button type="button" class="ai-dispatch-order-link font-mono" title="Open {{card.public_id}} in Dispatch" {{on "click" (fn this.openOrder card.public_id)}}>
+                                        {{card.public_id}}
+                                    </button>
+                                    <span class="ai-dispatch-status" data-status={{card.status}}>{{this.statusLabel card.status}}</span>
+                                </div>
+                                <div class="ai-dispatch-card__row">
+                                    <FaIcon @icon="clock" class="ai-dispatch-card__icon" />
+                                    <span class="font-semibold text-gray-900">{{this.formatTime card.pickup_time card.pickup_time_local}}</span>
+                                    {{#if card.passenger_name}}<span class="text-gray-500 truncate ml-1.5">· {{card.passenger_name}}</span>{{/if}}
+                                </div>
+                                <div class="ai-dispatch-card__row">
+                                    <FaIcon @icon="location-dot" class="ai-dispatch-card__icon text-green-600" />
+                                    <span class="truncate" title={{card.pickup_address}}>{{or card.pickup_address "No pickup address"}}</span>
+                                </div>
+                                {{#if card.dropoff_address}}
+                                    <div class="ai-dispatch-card__row">
+                                        <FaIcon @icon="flag-checkered" class="ai-dispatch-card__icon text-red-500" />
+                                        <span class="truncate" title={{card.dropoff_address}}>{{card.dropoff_address}}</span>
+                                    </div>
+                                {{/if}}
+                                <div class="flex items-center justify-between mt-1.5">
+                                    <span class="text-[11px] text-gray-500 truncate">
+                                        <FaIcon @icon="id-card" class="mr-1" />{{or card.driver "Unassigned"}}
+                                    </span>
+                                    <button type="button" class="ai-dispatch-open-btn" {{on "click" (fn this.openOrder card.public_id)}}>
+                                        <FaIcon @icon="arrow-up-right-from-square" class="mr-1" />Open in Dispatch
+                                    </button>
+                                </div>
+                            </div>
+                        {{/each}}
+                    </div>
+                {{/if}}
+            {{/if}}
+        {{/each}}
+
+        {{#if this.isLoading}}
+            <div class="ai-dispatch-msg ai-dispatch-msg--assistant ai-dispatch-typing" aria-label="Assistant is thinking">
+                <span></span><span></span><span></span>
+            </div>
+        {{/if}}
+    </div>
+
+    {{! Composer }}
+    <form class="ai-dispatch-drawer__composer" {{on "submit" this.preventAndSend}}>
+        <textarea
+            class="ai-dispatch-input"
+            rows="2"
+            placeholder="Ask about trips, drivers, or a confirmation #"
+            aria-label="Message the dispatch assistant"
+            value={{this.draft}}
+            disabled={{this.isLoading}}
+            {{did-insert this.registerInput}}
+            {{on "input" this.updateDraft}}
+            {{on "keydown" this.onInputKeydown}}
+        ></textarea>
+        <button type="submit" class="ai-dispatch-send" disabled={{not this.canSend}} aria-label="Send">
+            <FaIcon @icon="paper-plane" />
+        </button>
+    </form>
+</aside>

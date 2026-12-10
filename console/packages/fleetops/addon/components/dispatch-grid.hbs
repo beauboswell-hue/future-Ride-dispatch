@@ -1,4 +1,4 @@
-<div class="dispatch-grid-wrapper flex flex-col h-full w-full bg-white text-gray-900 p-4 space-y-4">
+<div class="dispatch-grid-wrapper flex flex-col h-full w-full bg-white text-gray-900 p-4 space-y-4" {{did-update this.onFocusRequest @focusRequest}}>
     {{!-- Top Toolbar --}}
     <div class="dispatch-grid-toolbar flex-shrink-0 flex flex-col xl:flex-row items-start xl:items-center justify-between gap-3 bg-white border border-gray-200 rounded-xl p-3 shadow-sm relative z-30">
         <div class="flex items-center space-x-3">
@@ -176,8 +176,9 @@
                 {{#if this.gridRows.length}}
                     {{#each this.gridRows as |item|}}
                         <tr
-                            class="dispatch-grid-row h-9 max-h-9 transition-colors duration-100 cursor-pointer select-none relative z-1 {{item.rowClass}}"
+                            class="dispatch-grid-row h-9 max-h-9 transition-colors duration-100 cursor-pointer select-none relative z-1 {{item.rowClass}} {{if (eq item.order.public_id this.highlightedOrderId) 'dispatch-grid-row--ai-highlight'}}"
                             data-status="{{item.order.status}}"
+                            data-order-id="{{item.order.public_id}}"
                             {{on "click" (fn this.openOrderDetails item.order)}}
                         >
                             {{!-- Time: Dark charcoal (text-gray-950, font-mono, semi-bold) --}}

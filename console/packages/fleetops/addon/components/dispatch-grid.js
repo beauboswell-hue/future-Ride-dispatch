@@ -3,6 +3,7 @@ import { tracked } from '@glimmer/tracking';
 import { inject as service } from '@ember/service';
 import { isArray } from '@ember/array';
 import { action } from '@ember/object';
+import { later } from '@ember/runloop';
 
 function getTodayDateString() {
     const now = new Date();
@@ -686,6 +687,7 @@ export default class DispatchGridComponent extends Component {
     @action
     setDateMode(mode) {
         this.dateFilterMode = mode;
+        this.notifyDateChange();
     }
 
     @action
@@ -694,7 +696,62 @@ export default class DispatchGridComponent extends Component {
         if (val) {
             this.customSelectedDate = val;
             this.dateFilterMode = 'custom';
+            this.notifyDateChange();
         }
+    }
+
+    /** The YYYY-MM-DD the grid is showing, or null when showing all dates. */
+    get activeDate() {
+        if (this.dateFilterMode === 'all') return null;
+        return this.dateFilterMode === 'today' ? this.todayDateString : this.customSelectedDate;
+    }
+
+    notifyDateChange() {
+        if (typeof this.args.onDateChange === 'function') {
+            this.args.onDateChange(this.activeDate);
+        }
+    }
+
+    /** Public id of the row the AI assistant asked us to highlight. */
+    get highlightedOrderId() {
+        return this.args.focusRequest?.publicId ?? null;
+    }
+
+    /**
+     * Fired when @focusRequest changes ({ publicId, at }). Adjusts filters so
+     * the row is visible (if the order is loaded), then scrolls it into view.
+     */
+    @action
+    onFocusRequest() {
+        const publicId = this.highlightedOrderId;
+        if (!publicId) return;
+
+        const order = this.orders.find((o) => (o.public_id || o.publicId) === publicId);
+        if (order) {
+            const visible = this.gridRows.some((row) => row.order === order);
+            if (!visible) {
+                const orderDate = this.getOrderDateString(order);
+                this.searchQuery = '';
+                this.statusFilter = 'all';
+                if (orderDate) {
+                    this.customSelectedDate = orderDate;
+                    this.dateFilterMode = orderDate === this.todayDateString ? 'today' : 'custom';
+                } else {
+                    this.dateFilterMode = 'all';
+                }
+                this.notifyDateChange();
+            }
+        }
+
+        // Wait for the re-render, then scroll the row into view.
+        later(
+            this,
+            () => {
+                const row = document.querySelector(`.dispatch-grid-row[data-order-id="${CSS.escape(publicId)}"]`);
+                row?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+            },
+            50
+        );
     }
 
     @action

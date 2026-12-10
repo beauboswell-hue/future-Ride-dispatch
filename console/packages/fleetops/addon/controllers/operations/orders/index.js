@@ -12,6 +12,7 @@ export default class OperationsOrdersIndexController extends Controller {
     @service fetch;
     @service intl;
     @service currentUser;
+    @service hostRouter;
 
     /**
      * Get booking URL. Points exclusively to https://future.limo.
@@ -87,6 +88,12 @@ export default class OperationsOrdersIndexController extends Controller {
     @tracked bulk_query = '';
     @tracked layout = 'map';
     @tracked isFutureLimoDrawerOpen = false;
+
+    /** Ask AI dispatch assistant state (kept on the controller so it survives close/open). */
+    @tracked isAiDrawerOpen = false;
+    @tracked aiMessages = [];
+    @tracked aiFocusRequest = null;
+    @tracked aiGridDate = null;
 
     /** action buttons */
     get actionButtons() {
@@ -432,6 +439,60 @@ export default class OperationsOrdersIndexController extends Controller {
     constructor() {
         super(...arguments);
         this.orderSocketEvents.startCompany();
+        if (typeof window !== 'undefined') {
+            window.addEventListener('keydown', this.handleAiShortcut);
+        }
+    }
+
+    /** Alt + L toggles the Ask AI drawer while on the orders screen. Uses event.code so macOS Option+L (¬) works. */
+    @action
+    handleAiShortcut(event) {
+        if (!event.altKey || event.ctrlKey || event.metaKey || event.code !== 'KeyL') {
+            return;
+        }
+        const routeName = this.hostRouter.currentRouteName || '';
+        if (!routeName.includes('operations.orders.index')) {
+            return;
+        }
+        event.preventDefault();
+        this.toggleAiDrawer();
+    }
+
+    @action
+    toggleAiDrawer() {
+        if (!this.isAiDrawerOpen && this.layout !== 'grid') {
+            // The assistant docks beside the Dispatch Grid.
+            this.changeLayout('grid');
+        }
+        this.isAiDrawerOpen = !this.isAiDrawerOpen;
+    }
+
+    @action
+    closeAiDrawer() {
+        this.isAiDrawerOpen = false;
+    }
+
+    @action
+    setAiMessages(messages) {
+        this.aiMessages = messages;
+    }
+
+    @action
+    setAiGridDate(date) {
+        this.aiGridDate = date;
+    }
+
+    /** Highlight the order's grid row and open the existing order details drawer. */
+    @action
+    openOrderFromAi(publicId) {
+        if (!publicId) {
+            return;
+        }
+        if (this.layout !== 'grid') {
+            this.changeLayout('grid');
+        }
+        this.aiFocusRequest = { publicId, at: Date.now() };
+        return this.orderActions.transition.view(publicId);
     }
 
     @action changeLayout(mode) {
@@ -480,5 +541,8 @@ export default class OperationsOrdersIndexController extends Controller {
     willDestroy() {
         super.willDestroy(...arguments);
         this.teardownDrawerEscListener();
+        if (typeof window !== 'undefined') {
+            window.removeEventListener('keydown', this.handleAiShortcut);
+        }
     }
 }

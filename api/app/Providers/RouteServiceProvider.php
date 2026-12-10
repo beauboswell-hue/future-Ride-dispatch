@@ -68,6 +68,12 @@ class RouteServiceProvider extends ServiceProvider
                     'api/v1/webhooks/booking',
                     [\App\Http\Controllers\WebhookController::class, 'handleWebBooking']
                 );
+
+                // AI dispatch assistant: authenticated console session, company-scoped, rate-limited.
+                Route::post(
+                    'int/v1/ai-dispatch/chat',
+                    [\App\Http\Controllers\AiDispatchController::class, 'chat']
+                )->middleware(['fleetbase.protected', 'throttle:30,1']);
             }
         );
     }
