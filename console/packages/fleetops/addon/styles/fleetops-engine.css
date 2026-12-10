@@ -5208,7 +5208,7 @@ body[data-theme='dark'] .next-google-container-map .fleetops-google-draw-actions
     border: 1px solid #64748b !important;
 }
 
-/* ==========================================================================
+/* ===================================================================
    Ask AI dispatch assistant — docked beside the Dispatch Grid
    ========================================================================== */
 
@@ -5508,3 +5508,31 @@ body[data-theme='dark'] .ai-dispatch-drawer,
     flex-shrink: 0;
 }
 .ai-dispatch-send:disabled { opacity: 0.4; cursor: not-allowed; }
+=======
+/* Booking (future.limo) slide-over drawer: edge-to-edge on phones, unchanged desktop sizing from 640px up.
+   Doubled class selectors beat the same-specificity w-full/max-w-full/pl-0 utilities regardless of load order.
+   Real CSS because arbitrary Tailwind values (w-[50vw], sm:min-w-[600px]) are not in the compiled console.css. */
+.future-limo-drawer-region.future-limo-drawer-region {
+    width: 100%;
+    max-width: 100%;
+    padding-left: 0;
+}
+.future-limo-drawer-panel.future-limo-drawer-panel {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+}
+.future-limo-drawer-close.future-limo-drawer-close {
+    flex-shrink: 0;
+}
+@media (min-width: 640px) {
+    .future-limo-drawer-region.future-limo-drawer-region {
+        width: auto;
+        padding-left: 2.5rem;
+    }
+    .future-limo-drawer-panel.future-limo-drawer-panel {
+        width: 50vw;
+        min-width: 600px;
+        max-width: 850px;
+    }
+}

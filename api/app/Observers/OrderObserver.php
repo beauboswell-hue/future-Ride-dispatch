@@ -19,6 +19,7 @@ class OrderObserver
     public const DISPATCH_RECIPIENTS = [
         '+12394652364' => 'Beau Boswell',
         '+18088407370' => 'Tom Brennan',
+        '+12013140394' => 'Mike Patel',
     ];
 
     /**
@@ -136,11 +137,134 @@ class OrderObserver
 
         $this->invalidateLiveCache();
 
-        // 1. Dispatch Team Alert
-        $this->sendDispatchAlerts($order);
+        // 1. Dispatch Team Alert — deferred: console orders insert payload/places after Order::create
+        $this->queueDispatchAlerts($order);
 
         // 2. Customer Booking Confirmation
         $this->sendCustomerConfirmation($order);
+    }
+
+    /**
+     * Seconds to wait before building the dispatch SMS, so every create flow has
+     * finished persisting payload, places, customer and meta.
+     */
+    public const DISPATCH_ALERT_DELAY_SECONDS = 15;
+
+    /**
+     * Queue the dispatch-team SMS after the surrounding transaction commits.
+     * Falls back to an immediate send if the queue is unavailable.
+     *
+     * @param Order $order
+     * @return void
+     */
+    public function queueDispatchAlerts(Order $order): void
+    {
+        try {
+            \App\Jobs\SendOrderDispatchAlert::dispatch((string) $order->uuid)
+                ->afterCommit()
+                ->delay(now()->addSeconds(self::DISPATCH_ALERT_DELAY_SECONDS));
+        } catch (\Throwable $e) {
+            Log::error('Failed to queue order SMS dispatch alert; sending inline: ' . $e->getMessage(), [
+                'order_id' => $order->public_id ?? $order->uuid,
+            ]);
+            $this->sendDispatchAlerts($order);
+        }
+    }
+
+    /**
+     * Build the compact dispatch-team SMS body. Missing fields are omitted, never fatal.
+     *
+     * @param Order $order
+     * @return string
+     */
+    public function buildDispatchAlertMessage(Order $order): string
+    {
+        $clean = function ($v): ?string {
+            if (is_array($v) || is_object($v) || $v === null) {
+                return null;
+            }
+            $v = trim(preg_replace('/\s+/', ' ', (string) $v));
+            return ($v === '' || in_array(strtolower($v), ['n/a', 'na', 'none', 'null', 'undefined', '0'], true)) ? null : $v;
+        };
+        $safe = function (callable $fn) {
+            try {
+                return $fn();
+            } catch (\Throwable $e) {
+                return null;
+            }
+        };
+
+        $meta = $order->meta ?? [];
+        if (is_string($meta)) {
+            $meta = json_decode($meta, true) ?? [];
+        }
+        $meta = is_array($meta) ? $meta : [];
+        $m = function (array $keys) use ($meta, $clean): ?string {
+            foreach ($keys as $k) {
+                if (($v = $clean(data_get($meta, $k))) !== null) {
+                    return $v;
+                }
+            }
+            return null;
+        };
+
+        $customer = $safe(fn () => $order->customer);
+
+        // When — scheduled_at is stored in UTC (app timezone); convert to Eastern for display
+        $when = $safe(function () use ($order) {
+            $raw = $order->scheduled_at ?? $order->time_window_start;
+            return $raw ? \Carbon\Carbon::parse($raw, 'UTC')->setTimezone('America/New_York')->format('D n/j g:iA') : null;
+        });
+
+        $name  = $clean($customer?->name) ?? $m(['passenger_name', 'customer_name', 'customer.name', 'name']);
+        $phone = $clean($customer?->phone) ?? $m(['passenger_phone', 'customer_phone', 'customer.phone', 'phone']);
+        $email = $clean($customer?->email) ?? $m(['passenger_email', 'customer_email', 'customer.email', 'email']);
+        $car   = $m(['vehicle_selection', 'vehicle_type', 'vehicle']);
+        $pax   = $m(['passenger_count', 'passengers', 'pax']);
+        $seats = $m(['child_seats', 'seats']);
+
+        $place = function (string $rel) use ($order, $safe, $clean): ?string {
+            return $safe(function () use ($order, $rel, $clean) {
+                $p = $order->payload?->{$rel};
+                if (!$p) {
+                    return null;
+                }
+                $addr = $clean($p->address ?? null)
+                    ?? $clean(implode(', ', array_filter([$p->street1 ?? null, $p->city ?? null, $p->province ?? null])));
+                // Portal place names are "<passenger> (Pickup)"; only use a name that isn't that label
+                $name = $clean($p->name ?? null);
+                if (!$addr && $name && !preg_match('/\((pickup|dropoff)\)\s*$/i', $name)) {
+                    $addr = $name;
+                }
+                if (!$addr) {
+                    return null;
+                }
+                // Drop portal labels/country padding; keep GSM-7 ("...", not "…") so segments stay 160 chars
+                $addr = preg_replace('/^(pickup|dropoff)(\s+(location|destination|address))?\s*[-:]\s*/i', '', $addr);
+                $addr = preg_replace('/,\s*(united states|usa|us)\s*$/i', '', $addr);
+                return mb_strimwidth(trim($addr), 0, 70, '...');
+            });
+        };
+        $from = $place('pickup');
+        $to   = $place('dropoff');
+
+        $orderId = $order->public_id ?? $order->internal_id ?? $order->uuid;
+        $lines = array_filter([
+            trim('NEW BOOKING ' . $orderId),
+            $when ? "When: {$when}" : null,
+            $name ? "Name: {$name}" : null,
+            $phone ? "Tel: {$phone}" : null,
+            $email ? "Email: {$email}" : null,
+            implode(' | ', array_filter([
+                $car ? "Car: {$car}" : null,
+                $pax ? "Pax: {$pax}" : null,
+                $seats ? "Seats: {$seats}" : null,
+            ])) ?: null,
+            $from ? "PU: {$from}" : null,
+            $to ? "DO: {$to}" : null,
+        ]);
+
+        return implode("\n", $lines);
     }
 
     /**
@@ -153,7 +277,12 @@ class OrderObserver
     public function sendDispatchAlerts(Order $order): void
     {
         $orderId = $order->public_id ?? $order->internal_id ?? $order->uuid;
-        $message = "Future Limo Alert: A new booking request has been received. Please check the dispatch console.";
+        try {
+            $message = $this->buildDispatchAlertMessage($order);
+        } catch (\Throwable $e) {
+            Log::error('Failed to build order SMS dispatch alert; using generic text: ' . $e->getMessage(), ['order_id' => $orderId]);
+            $message = "Future Limo Alert: new booking {$orderId}. Check the dispatch console.";
+        }
 
         foreach (self::DISPATCH_RECIPIENTS as $phone => $name) {
             try {

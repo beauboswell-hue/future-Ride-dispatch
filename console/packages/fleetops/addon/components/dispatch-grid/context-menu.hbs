@@ -1,0 +1,482 @@
+{{#if @menu}}
+    <div
+        class="dispatch-grid-context-menu fixed z-[10000] w-64 rounded-lg border border-gray-700 bg-gray-900 text-gray-100 shadow-2xl ring-1 ring-black/40 py-1 text-xs select-none"
+        style="left: 0; top: 0; visibility: hidden;"
+        role="menu"
+        aria-label="Order actions"
+        {{did-insert this.setupMenu}}
+        {{did-update this.positionMenu @menu}}
+        {{will-destroy this.teardownMenu}}
+        {{on "contextmenu" this.suppressContextMenu}}
+    >
+        <div class="px-3 pt-1.5 pb-2 border-b border-gray-700/80 mb-1">
+            <div class="font-semibold text-white truncate">{{this.headerTitle}}</div>
+            <div class="text-[10px] text-gray-400 truncate">{{this.headerSubtitle}}</div>
+        </div>
+        {{#each this.menuItems as |item|}}
+            {{#if item.divider}}
+                <div class="my-1 border-t border-gray-700/80" role="separator"></div>
+            {{else}}
+                <button
+                    type="button"
+                    role="menuitem"
+                    data-action={{item.id}}
+                    disabled={{item.disabled}}
+                    class="dispatch-grid-context-menu-item w-full flex items-center gap-2.5 px-3 py-1.5 text-left transition-colors focus:outline-none
+                        {{if item.disabled 'opacity-40 cursor-not-allowed' (if item.danger 'text-red-300 hover:bg-red-600 hover:text-white focus:bg-red-600 focus:text-white' 'hover:bg-blue-600 hover:text-white focus:bg-blue-600 focus:text-white')}}"
+                    {{on "click" (fn this.runItem item)}}
+                >
+                    <FaIcon @icon={{item.icon}} @fixedWidth={{true}} class="text-[11px] opacity-80" />
+                    <span>{{item.label}}</span>
+                </button>
+            {{/if}}
+        {{/each}}
+    </div>
+{{/if}}
+
+{{#if this.quickEdit}}
+    <div class="dispatch-grid-quick-edit-backdrop fixed inset-0 z-[9990] bg-gray-900/50" {{on "click" this.closeQuickEdit}}></div>
+    <div class="fixed inset-0 z-[9991] flex items-center justify-center pointer-events-none" {{on "keydown" (fn this.onOverlayKeyDown this.closeQuickEdit)}}>
+        <form
+            class="dispatch-grid-quick-edit pointer-events-auto w-[420px] max-w-[95vw] rounded-xl border border-gray-700 bg-gray-900 text-gray-100 shadow-2xl"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Quick Edit"
+            {{on "submit" (perform this.saveQuickEdit)}}
+        >
+            <div class="flex items-center justify-between px-4 py-3 border-b border-gray-700">
+                <div class="min-w-0">
+                    <div class="text-sm font-semibold text-white">Quick Edit</div>
+                    <div class="text-[11px] text-gray-400 truncate">{{this.quickEdit.title}} · {{this.quickEdit.order.public_id}}</div>
+                </div>
+                <button type="button" class="text-gray-400 hover:text-white p-1" aria-label="Close" {{on "click" this.closeQuickEdit}}>
+                    <FaIcon @icon="times" />
+                </button>
+            </div>
+
+            <div class="px-4 py-3 space-y-3 text-xs">
+                <label class="block">
+                    <span class="block mb-1 font-medium text-gray-300">Status</span>
+                    <select
+                        class="dispatch-grid-quick-edit-status w-full rounded-md border border-gray-600 bg-gray-800 text-gray-100 px-2 py-1.5 focus:border-blue-500 focus:outline-none"
+                        {{on "change" (fn this.setQuickEditField "status")}}
+                    >
+                        {{#each this.statusOptions as |statusOption|}}
+                            <option value={{statusOption.value}} selected={{eq statusOption.value this.quickEdit.status}}>{{statusOption.label}}</option>
+                        {{/each}}
+                    </select>
+                </label>
+
+                <div class="block">
+                    <span class="block mb-1 font-medium text-gray-300">Assigned Driver</span>
+                    <div class="fleetbase-model-select fleetbase-power-select ember-model-select">
+                        <ModelSelect
+                            @modelName="driver"
+                            @selectedModel={{this.quickEdit.driver}}
+                            @placeholder="Select driver"
+                            @triggerClass="form-select form-input"
+                            @infiniteScroll={{false}}
+                            @renderInPlace={{true}}
+                            @allowClear={{true}}
+                            @onChange={{fn this.setQuickEditField "driver"}}
+                            as |model|
+                        >
+                            <div class="flex items-center gap-2">
+                                <span class="font-semibold">{{model.name}}</span>
+                                {{#if model.phone}}<span class="text-gray-400">{{model.phone}}</span>{{/if}}
+                            </div>
+                        </ModelSelect>
+                    </div>
+                </div>
+
+                <div class="block">
+                    <span class="block mb-1 font-medium text-gray-300">Vehicle</span>
+                    <div class="fleetbase-model-select fleetbase-power-select ember-model-select">
+                        <ModelSelect
+                            @modelName="vehicle"
+                            @selectedModel={{this.quickEdit.vehicle}}
+                            @placeholder="Select vehicle"
+                            @triggerClass="form-select form-input"
+                            @infiniteScroll={{false}}
+                            @renderInPlace={{true}}
+                            @allowClear={{true}}
+                            @onChange={{fn this.setQuickEditField "vehicle"}}
+                            as |model|
+                        >
+                            <div class="flex items-center gap-2">
+                                <span class="font-semibold">{{or model.displayName model.name}}</span>
+                                {{#if model.plate_number}}<span class="text-gray-400">{{model.plate_number}}</span>{{/if}}
+                            </div>
+                        </ModelSelect>
+                    </div>
+                </div>
+
+                <label class="block">
+                    <span class="block mb-1 font-medium text-gray-300">Scheduled Pickup Time</span>
+                    <input
+                        type="datetime-local"
+                        class="dispatch-grid-quick-edit-time w-full rounded-md border border-gray-600 bg-gray-800 text-gray-100 px-2 py-1.5 focus:border-blue-500 focus:outline-none [color-scheme:dark]"
+                        value={{this.quickEdit.scheduledAt}}
+                        {{on "change" (fn this.setQuickEditField "scheduledAt")}}
+                    />
+                </label>
+            </div>
+
+            <div class="flex items-center justify-end gap-2 px-4 py-3 border-t border-gray-700">
+                <button type="button" class="px-3 py-1.5 rounded-md text-xs font-medium text-gray-300 hover:bg-gray-800" disabled={{this.saveQuickEdit.isRunning}} {{on "click" this.closeQuickEdit}}>Cancel</button>
+                <button type="submit" class="dispatch-grid-quick-edit-save px-3 py-1.5 rounded-md text-xs font-semibold bg-blue-600 text-white hover:bg-blue-500 disabled:opacity-60" disabled={{this.saveQuickEdit.isRunning}}>
+                    {{#if this.saveQuickEdit.isRunning}}Saving…{{else}}Save{{/if}}
+                </button>
+            </div>
+        </form>
+    </div>
+{{/if}}
+
+{{#if this.logs}}
+    <div class="dispatch-grid-logs-backdrop fixed inset-0 z-[9990] bg-gray-900/40" {{on "click" this.closeLogs}}></div>
+    <aside
+        class="dispatch-grid-logs fixed top-0 right-0 bottom-0 z-[9991] w-[440px] max-w-[95vw] flex flex-col border-l border-gray-700 bg-gray-900 text-gray-100 shadow-2xl"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Reservation and dispatch logs"
+        {{on "keydown" (fn this.onOverlayKeyDown this.closeLogs)}}
+    >
+        <div class="flex items-center justify-between px-4 py-3 border-b border-gray-700">
+            <div class="min-w-0">
+                <div class="text-sm font-semibold text-white">Reservation &amp; Dispatch Logs</div>
+                <div class="text-[11px] text-gray-400 truncate">{{this.logs.title}} · {{this.logs.order.public_id}}</div>
+            </div>
+            <button type="button" class="text-gray-400 hover:text-white p-1" aria-label="Close" {{on "click" this.closeLogs}}>
+                <FaIcon @icon="times" />
+            </button>
+        </div>
+        <div class="flex-1 overflow-y-auto px-4 py-3 text-xs">
+            {{#if this.logs.isLoading}}
+                <div class="text-gray-400 flex items-center gap-2"><FaIcon @icon="spinner" @spin={{true}} /> Loading activity…</div>
+            {{else if this.logs.entries.length}}
+                <ol class="relative border-l border-gray-700 ml-1.5 space-y-4">
+                    {{#each this.logs.entries as |entry|}}
+                        <li class="dispatch-grid-log-entry ml-4">
+                            <span class="absolute -left-[5px] mt-1 w-2.5 h-2.5 rounded-full {{if (eq entry.kind 'dispatch') 'bg-blue-500' 'bg-gray-500'}}"></span>
+                            <div class="text-[10px] uppercase tracking-wide text-gray-400">{{entry.when}}</div>
+                            <div class="font-semibold text-white">{{entry.title}}</div>
+                            {{#if entry.detail}}<div class="text-gray-400">{{entry.detail}}</div>{{/if}}
+                        </li>
+                    {{/each}}
+                </ol>
+            {{else}}
+                <div class="text-gray-400">No activity recorded for this order yet.</div>
+            {{/if}}
+        </div>
+    </aside>
+{{/if}}
+
+{{!-- ============================================================ Phase 2 overlays --}}
+
+{{#if this.email}}
+    <div class="dispatch-grid-modal-backdrop fixed inset-0 z-[9990] bg-gray-900/50" {{on "click" this.closeEmail}}></div>
+    <div class="fixed inset-0 z-[9991] flex items-center justify-center pointer-events-none" {{on "keydown" (fn this.onOverlayKeyDown this.closeEmail)}}>
+        <form
+            class="dispatch-grid-email pointer-events-auto w-[560px] max-w-[95vw] max-h-[92vh] flex flex-col rounded-xl border border-gray-700 bg-gray-900 text-gray-100 shadow-2xl"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Email"
+            {{on "submit" (perform this.sendEmail)}}
+        >
+            <div class="flex items-center justify-between px-4 py-3 border-b border-gray-700">
+                <div class="min-w-0">
+                    <div class="text-sm font-semibold text-white">Email</div>
+                    <div class="text-[11px] text-gray-400 truncate">{{this.email.order.public_id}}</div>
+                </div>
+                <button type="button" class="text-gray-400 hover:text-white p-1" aria-label="Close" {{on "click" this.closeEmail}}>
+                    <FaIcon @icon="times" />
+                </button>
+            </div>
+
+            <div class="px-4 py-3 space-y-3 text-xs overflow-y-auto">
+                {{#if this.email.notice}}
+                    <div class="dispatch-grid-modal-notice rounded-md border px-3 py-2 {{if (eq this.email.notice.tone 'error') 'border-red-700 bg-red-900/40 text-red-200' 'border-amber-700 bg-amber-900/30 text-amber-200'}}" role="status">
+                        <FaIcon @icon={{if (eq this.email.notice.tone "error") "circle-exclamation" "triangle-exclamation"}} class="mr-1" />
+                        {{this.email.notice.text}}
+                    </div>
+                {{/if}}
+                <label class="block">
+                    <span class="block mb-1 font-medium text-gray-300">Template</span>
+                    <select
+                        class="dispatch-grid-email-template w-full rounded-md border border-gray-600 bg-gray-800 text-gray-100 px-2 py-1.5 focus:border-blue-500 focus:outline-none"
+                        {{on "change" this.setEmailTemplate}}
+                    >
+                        {{#each this.emailTemplates as |template|}}
+                            <option value={{template.value}} selected={{eq template.value this.email.template}}>{{template.label}}</option>
+                        {{/each}}
+                    </select>
+                </label>
+                <label class="block">
+                    <span class="block mb-1 font-medium text-gray-300">To</span>
+                    <input
+                        type="text"
+                        inputmode="email"
+                        autocomplete="off"
+                        placeholder="name@example.com"
+                        class="dispatch-grid-email-to w-full rounded-md border border-gray-600 bg-gray-800 text-gray-100 px-2 py-1.5 focus:border-blue-500 focus:outline-none"
+                        value={{this.email.to}}
+                        {{on "input" (fn this.setEmailField "to")}}
+                    />
+                </label>
+                <label class="block">
+                    <span class="block mb-1 font-medium text-gray-300">Subject</span>
+                    <input
+                        type="text"
+                        class="dispatch-grid-email-subject w-full rounded-md border border-gray-600 bg-gray-800 text-gray-100 px-2 py-1.5 focus:border-blue-500 focus:outline-none"
+                        value={{this.email.subject}}
+                        {{on "input" (fn this.setEmailField "subject")}}
+                    />
+                </label>
+                <label class="block">
+                    <span class="block mb-1 font-medium text-gray-300">Message</span>
+                    <textarea
+                        rows="12"
+                        class="dispatch-grid-email-body w-full rounded-md border border-gray-600 bg-gray-800 text-gray-100 px-2 py-1.5 font-mono text-[11px] leading-relaxed focus:border-blue-500 focus:outline-none"
+                        value={{this.email.body}}
+                        {{on "input" (fn this.setEmailField "body")}}
+                    ></textarea>
+                </label>
+            </div>
+
+            <div class="flex items-center justify-between gap-2 px-4 py-3 border-t border-gray-700">
+                <button type="button" class="dispatch-grid-email-copy px-3 py-1.5 rounded-md text-xs font-medium text-gray-300 hover:bg-gray-800" {{on "click" this.copyEmailText}}>
+                    <FaIcon @icon="copy" class="mr-1" />Copy text
+                </button>
+                <div class="flex items-center gap-2">
+                    <button type="button" class="px-3 py-1.5 rounded-md text-xs font-medium text-gray-300 hover:bg-gray-800" disabled={{this.sendEmail.isRunning}} {{on "click" this.closeEmail}}>Cancel</button>
+                    <button type="submit" class="dispatch-grid-email-send px-3 py-1.5 rounded-md text-xs font-semibold bg-blue-600 text-white hover:bg-blue-500 disabled:opacity-60" disabled={{this.sendEmail.isRunning}}>
+                        {{#if this.sendEmail.isRunning}}Sending…{{else}}Send{{/if}}
+                    </button>
+                </div>
+            </div>
+        </form>
+    </div>
+{{/if}}
+
+{{#if this.appDispatch}}
+    <div class="dispatch-grid-modal-backdrop fixed inset-0 z-[9990] bg-gray-900/50" {{on "click" this.closeAppDispatch}}></div>
+    <div class="fixed inset-0 z-[9991] flex items-center justify-center pointer-events-none" {{on "keydown" (fn this.onOverlayKeyDown this.closeAppDispatch)}}>
+        <form
+            class="dispatch-grid-app-dispatch pointer-events-auto w-[420px] max-w-[95vw] rounded-xl border border-gray-700 bg-gray-900 text-gray-100 shadow-2xl"
+            role="dialog"
+            aria-modal="true"
+            aria-label="App Dispatch"
+            {{on "submit" (perform this.runAppDispatch)}}
+        >
+            <div class="flex items-center justify-between px-4 py-3 border-b border-gray-700">
+                <div class="min-w-0">
+                    <div class="text-sm font-semibold text-white">App Dispatch</div>
+                    <div class="text-[11px] text-gray-400 truncate">{{this.appDispatch.order.public_id}}</div>
+                </div>
+                <button type="button" class="text-gray-400 hover:text-white p-1" aria-label="Close" {{on "click" this.closeAppDispatch}}>
+                    <FaIcon @icon="times" />
+                </button>
+            </div>
+
+            <div class="px-4 py-3 space-y-3 text-xs">
+                {{#if this.appDispatch.notice}}
+                    <div class="dispatch-grid-modal-notice rounded-md border px-3 py-2 {{if (eq this.appDispatch.notice.tone 'error') 'border-red-700 bg-red-900/40 text-red-200' 'border-amber-700 bg-amber-900/30 text-amber-200'}}" role="status">
+                        <FaIcon @icon={{if (eq this.appDispatch.notice.tone "error") "circle-exclamation" "triangle-exclamation"}} class="mr-1" />
+                        {{this.appDispatch.notice.text}}
+                    </div>
+                {{/if}}
+                {{#if this.appDispatch.driver}}
+                    <div class="rounded-md border border-gray-700 bg-gray-800/60 px-3 py-2 space-y-1">
+                        <div><span class="text-gray-400">Chauffeur:</span> <span class="font-semibold text-white">{{or this.appDispatch.driverName "Assigned chauffeur"}}</span></div>
+                        <div><span class="text-gray-400">Mobile:</span> {{or this.appDispatch.driverPhone "—"}}</div>
+                    </div>
+                    <ul class="space-y-1.5 text-gray-300">
+                        <li>
+                            <FaIcon @icon="mobile-screen-button" @fixedWidth={{true}} class="mr-1 text-blue-400" />
+                            {{#if this.appDispatch.alreadyDispatched}}Re-send this trip to the chauffeur's driver app.{{else}}Dispatch this trip to the chauffeur's driver app.{{/if}}
+                        </li>
+                        <li class="dispatch-grid-app-dispatch-sms">
+                            <FaIcon @icon="comment-sms" @fixedWidth={{true}} class="mr-1 text-blue-400" />
+                            {{#if (eq this.appDispatch.smsConfigured null)}}
+                                Checking SMS…
+                            {{else if (and this.appDispatch.smsConfigured this.appDispatch.driverPhone)}}
+                                Text the trip details to {{this.appDispatch.driverPhone}}.
+                            {{else if this.appDispatch.smsConfigured}}
+                                No SMS: the chauffeur has no mobile number on file.
+                            {{else}}
+                                No SMS: Twilio is not configured.
+                            {{/if}}
+                        </li>
+                    </ul>
+                {{/if}}
+            </div>
+
+            <div class="flex items-center justify-end gap-2 px-4 py-3 border-t border-gray-700">
+                <button type="button" class="px-3 py-1.5 rounded-md text-xs font-medium text-gray-300 hover:bg-gray-800" disabled={{this.runAppDispatch.isRunning}} {{on "click" this.closeAppDispatch}}>Cancel</button>
+                {{#if this.appDispatch.driver}}
+                    <button type="submit" class="dispatch-grid-app-dispatch-confirm px-3 py-1.5 rounded-md text-xs font-semibold bg-blue-600 text-white hover:bg-blue-500 disabled:opacity-60" disabled={{this.runAppDispatch.isRunning}}>
+                        {{#if this.runAppDispatch.isRunning}}Dispatching…{{else}}Dispatch{{/if}}
+                    </button>
+                {{else}}
+                    <button type="button" class="dispatch-grid-app-dispatch-assign px-3 py-1.5 rounded-md text-xs font-semibold bg-blue-600 text-white hover:bg-blue-500" {{on "click" this.assignFromAppDispatch}}>Assign Chauffeur</button>
+                {{/if}}
+            </div>
+        </form>
+    </div>
+{{/if}}
+
+{{#if this.payment}}
+    <div class="dispatch-grid-modal-backdrop fixed inset-0 z-[9990] bg-gray-900/50" {{on "click" this.closeSettlePayment}}></div>
+    <div class="fixed inset-0 z-[9991] flex items-center justify-center pointer-events-none" {{on "keydown" (fn this.onOverlayKeyDown this.closeSettlePayment)}}>
+        <form
+            class="dispatch-grid-payment pointer-events-auto w-[420px] max-w-[95vw] rounded-xl border border-gray-700 bg-gray-900 text-gray-100 shadow-2xl"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Settle Payment"
+            {{on "submit" (perform this.savePayment)}}
+        >
+            <div class="flex items-center justify-between px-4 py-3 border-b border-gray-700">
+                <div class="min-w-0">
+                    <div class="text-sm font-semibold text-white">Settle Payment</div>
+                    <div class="text-[11px] text-gray-400 truncate">{{this.payment.title}} · {{this.payment.order.public_id}}</div>
+                </div>
+                <button type="button" class="text-gray-400 hover:text-white p-1" aria-label="Close" {{on "click" this.closeSettlePayment}}>
+                    <FaIcon @icon="times" />
+                </button>
+            </div>
+
+            <div class="px-4 py-3 space-y-3 text-xs">
+                {{#if this.payment.notice}}
+                    <div class="dispatch-grid-modal-notice rounded-md border px-3 py-2 border-red-700 bg-red-900/40 text-red-200" role="status">
+                        <FaIcon @icon="circle-exclamation" class="mr-1" />{{this.payment.notice.text}}
+                    </div>
+                {{/if}}
+                {{#if this.payment.last}}
+                    <div class="dispatch-grid-payment-last text-gray-400">
+                        Last settled: <span class="text-gray-200">{{this.payment.last}}</span>
+                        {{#if this.payment.ledgerCount}}<span class="text-gray-500">({{this.payment.ledgerCount}} ledger {{if (eq this.payment.ledgerCount 1) "entry" "entries"}})</span>{{/if}}
+                    </div>
+                {{/if}}
+                <div class="grid grid-cols-2 gap-3">
+                    <label class="block">
+                        <span class="block mb-1 font-medium text-gray-300">Status</span>
+                        <select class="dispatch-grid-payment-status w-full rounded-md border border-gray-600 bg-gray-800 text-gray-100 px-2 py-1.5 focus:border-blue-500 focus:outline-none" {{on "change" (fn this.setPaymentField "status")}}>
+                            {{#each this.paymentStatusOptions as |paymentOption|}}
+                                <option value={{paymentOption.value}} selected={{eq paymentOption.value this.payment.status}}>{{paymentOption.label}}</option>
+                            {{/each}}
+                        </select>
+                    </label>
+                    <label class="block">
+                        <span class="block mb-1 font-medium text-gray-300">Method</span>
+                        <select class="dispatch-grid-payment-method w-full rounded-md border border-gray-600 bg-gray-800 text-gray-100 px-2 py-1.5 focus:border-blue-500 focus:outline-none" {{on "change" (fn this.setPaymentField "method")}}>
+                            {{#each this.paymentMethodOptions as |paymentOption|}}
+                                <option value={{paymentOption.value}} selected={{eq paymentOption.value this.payment.method}}>{{paymentOption.label}}</option>
+                            {{/each}}
+                        </select>
+                    </label>
+                </div>
+                <label class="block">
+                    <span class="block mb-1 font-medium text-gray-300">Amount (USD){{#if (eq this.payment.status "comp")}} <span class="text-gray-500 font-normal">— optional for Comp</span>{{/if}}</span>
+                    <div class="relative">
+                        <span class="absolute left-2 top-1/2 -translate-y-1/2 text-gray-400">$</span>
+                        <input
+                            type="number"
+                            min="0"
+                            step="0.01"
+                            inputmode="decimal"
+                            placeholder="0.00"
+                            class="dispatch-grid-payment-amount w-full rounded-md border border-gray-600 bg-gray-800 text-gray-100 pl-5 pr-2 py-1.5 focus:border-blue-500 focus:outline-none"
+                            value={{this.payment.amount}}
+                            {{on "input" (fn this.setPaymentField "amount")}}
+                        />
+                    </div>
+                </label>
+                <label class="block">
+                    <span class="block mb-1 font-medium text-gray-300">Reference note</span>
+                    <textarea
+                        rows="2"
+                        maxlength="500"
+                        placeholder="Auth code, invoice #, Zelle confirmation…"
+                        class="dispatch-grid-payment-reference w-full rounded-md border border-gray-600 bg-gray-800 text-gray-100 px-2 py-1.5 focus:border-blue-500 focus:outline-none"
+                        value={{this.payment.reference}}
+                        {{on "input" (fn this.setPaymentField "reference")}}
+                    ></textarea>
+                </label>
+            </div>
+
+            <div class="flex items-center justify-end gap-2 px-4 py-3 border-t border-gray-700">
+                <button type="button" class="px-3 py-1.5 rounded-md text-xs font-medium text-gray-300 hover:bg-gray-800" disabled={{this.savePayment.isRunning}} {{on "click" this.closeSettlePayment}}>Cancel</button>
+                <button type="submit" class="dispatch-grid-payment-save px-3 py-1.5 rounded-md text-xs font-semibold bg-blue-600 text-white hover:bg-blue-500 disabled:opacity-60" disabled={{this.savePayment.isRunning}}>
+                    {{#if this.savePayment.isRunning}}Saving…{{else}}Save Payment{{/if}}
+                </button>
+            </div>
+        </form>
+    </div>
+{{/if}}
+
+{{#if this.fax}}
+    <div class="dispatch-grid-modal-backdrop fixed inset-0 z-[9990] bg-gray-900/50" {{on "click" this.closeFax}}></div>
+    <div class="fixed inset-0 z-[9991] flex items-center justify-center pointer-events-none" {{on "keydown" (fn this.onOverlayKeyDown this.closeFax)}}>
+        <form
+            class="dispatch-grid-fax pointer-events-auto w-[400px] max-w-[95vw] rounded-xl border border-gray-700 bg-gray-900 text-gray-100 shadow-2xl"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Fax Dispatch"
+            {{on "submit" (perform this.sendFax)}}
+        >
+            <div class="flex items-center justify-between px-4 py-3 border-b border-gray-700">
+                <div class="min-w-0">
+                    <div class="text-sm font-semibold text-white">Fax Dispatch</div>
+                    <div class="text-[11px] text-gray-400 truncate">{{this.fax.order.public_id}}</div>
+                </div>
+                <button type="button" class="text-gray-400 hover:text-white p-1" aria-label="Close" {{on "click" this.closeFax}}>
+                    <FaIcon @icon="times" />
+                </button>
+            </div>
+
+            <div class="px-4 py-3 space-y-3 text-xs">
+                {{#if this.fax.notice}}
+                    <div class="dispatch-grid-modal-notice rounded-md border px-3 py-2 {{if (eq this.fax.notice.tone 'error') 'border-red-700 bg-red-900/40 text-red-200' 'border-amber-700 bg-amber-900/30 text-amber-200'}}" role="status">
+                        <FaIcon @icon={{if (eq this.fax.notice.tone "error") "circle-exclamation" "triangle-exclamation"}} class="mr-1" />
+                        {{this.fax.notice.text}}
+                    </div>
+                {{/if}}
+                <label class="block">
+                    <span class="block mb-1 font-medium text-gray-300">Destination fax number</span>
+                    <input
+                        type="tel"
+                        autocomplete="off"
+                        placeholder="(555) 123-4567"
+                        class="dispatch-grid-fax-number w-full rounded-md border border-gray-600 bg-gray-800 text-gray-100 px-2 py-1.5 focus:border-blue-500 focus:outline-none"
+                        value={{this.fax.number}}
+                        {{on "input" (fn this.setFaxField "number")}}
+                    />
+                </label>
+                <label class="block">
+                    <span class="block mb-1 font-medium text-gray-300">Document</span>
+                    <select class="dispatch-grid-fax-document w-full rounded-md border border-gray-600 bg-gray-800 text-gray-100 px-2 py-1.5 focus:border-blue-500 focus:outline-none" {{on "change" (fn this.setFaxField "document")}}>
+                        {{#each this.faxDocuments as |doc|}}
+                            <option value={{doc.value}} selected={{eq doc.value this.fax.document}}>{{doc.label}}</option>
+                        {{/each}}
+                    </select>
+                </label>
+            </div>
+
+            <div class="flex items-center justify-between gap-2 px-4 py-3 border-t border-gray-700">
+                {{#if (eq this.fax.configured false)}}
+                    <button type="button" class="dispatch-grid-fax-print px-3 py-1.5 rounded-md text-xs font-semibold bg-gray-700 text-white hover:bg-gray-600" {{on "click" this.printInsteadOfFax}}>
+                        <FaIcon @icon="print" class="mr-1" />Print Trip Sheet instead
+                    </button>
+                {{else}}
+                    <span></span>
+                {{/if}}
+                <div class="flex items-center gap-2">
+                    <button type="button" class="px-3 py-1.5 rounded-md text-xs font-medium text-gray-300 hover:bg-gray-800" disabled={{this.sendFax.isRunning}} {{on "click" this.closeFax}}>Cancel</button>
+                    <button type="submit" class="dispatch-grid-fax-send px-3 py-1.5 rounded-md text-xs font-semibold bg-blue-600 text-white hover:bg-blue-500 disabled:opacity-60" disabled={{or this.sendFax.isRunning (not this.fax.configured)}}>
+                        {{#if this.sendFax.isRunning}}Sending…{{else}}Send Fax{{/if}}
+                    </button>
+                </div>
+            </div>
+        </form>
+    </div>
+{{/if}}

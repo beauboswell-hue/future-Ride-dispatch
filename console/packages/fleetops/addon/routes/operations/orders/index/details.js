@@ -39,11 +39,20 @@ export default class OperationsOrdersIndexDetailsRoute extends Route {
     }
 
     activate() {
+        // Remember the sidebar state so leaving this route restores it instead of forcing it open.
+        this._sidebarWasVisible = this.sidebar.isVisible;
         this.sidebar.hide();
     }
 
     deactivate() {
-        this.sidebar.show();
+        if (this._sidebarWasVisible) {
+            this.sidebar.show();
+        }
+        const previousLayout = this._layoutBeforeDetails;
+        this._layoutBeforeDetails = undefined;
+        if (previousLayout && previousLayout !== 'map') {
+            this.controller?.index?.changeLayout?.(previousLayout);
+        }
     }
 
     beforeModel() {
@@ -76,6 +85,11 @@ export default class OperationsOrdersIndexDetailsRoute extends Route {
 
     async setupController(controller, model) {
         super.setupController(...arguments);
+
+        // Remember the dispatcher's layout (e.g. Dispatch Grid) so closing the order returns to it.
+        if (this._layoutBeforeDetails === undefined) {
+            this._layoutBeforeDetails = controller.index?.layout;
+        }
 
         // Change layout to map
         controller.index?.changeLayout?.('map');

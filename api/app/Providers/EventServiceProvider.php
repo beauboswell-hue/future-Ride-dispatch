@@ -2,8 +2,6 @@
 
 namespace App\Providers;
 
-use App\Listeners\FormatWebBookingNotesListener;
-use App\Listeners\SyncOrderToGoogleCalendarListener;
 use App\Observers\OrderObserver;
 use Fleetbase\FleetOps\Models\Order;
 use Illuminate\Auth\Events\Registered;
@@ -21,13 +19,9 @@ class EventServiceProvider extends ServiceProvider
         Registered::class => [
             SendEmailVerificationNotification::class,
         ],
-        'eloquent.created: Fleetbase\FleetOps\Models\Order' => [
-            FormatWebBookingNotesListener::class,
-            SyncOrderToGoogleCalendarListener::class,
-        ],
-        'eloquent.updated: Fleetbase\FleetOps\Models\Order' => [
-            SyncOrderToGoogleCalendarListener::class,
-        ],
+        // Order note formatting and Google Calendar sync are triggered only by
+        // OrderObserver::created/updated. Do not also register FormatWebBookingNotesListener
+        // or SyncOrderToGoogleCalendarListener here: each would run a second time per order.
     ];
 
     /**

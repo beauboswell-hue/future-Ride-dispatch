@@ -39,12 +39,19 @@ services:
       # For development, use: SOCKETCLUSTER_OPTIONS: '{"origins":"http://localhost:*"}'
 
   scheduler:
-    image: fleetbase/fleetbase-api:latest
+    image: futurelimo/fleetbase-api:php8.2.36
     command: ["go-crond", "--verbose", "root:./crontab"]
     restart: unless-stopped
     volumes:
       - ./api/app:/fleetbase/api/app
       - ./packages/fleetops/server/src/Http/Resources/v1/Index/Order.php:/fleetbase/api/vendor/fleetbase/fleetops-api/server/src/Http/Resources/v1/Index/Order.php
+      - ./docker/php/zz-security-hardening.ini:/usr/local/etc/php/conf.d/zz-security-hardening.ini:ro
+    healthcheck:
+      # pgrep (procps) is not in the FrankenPHP-based image; check PID 1 instead
+      test: ["CMD-SHELL", "grep -qs go-crond /proc/1/cmdline"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
     environment:
       DATABASE_URL: "mysql://root@database/fleetbase"
       QUEUE_CONNECTION: redis
@@ -57,12 +64,13 @@ services:
       - cache
 
   queue:
-    image: fleetbase/fleetbase-api:latest
+    image: futurelimo/fleetbase-api:php8.2.36
     command: ["php", "artisan", "queue:work"]
     restart: unless-stopped
     volumes:
       - ./api/app:/fleetbase/api/app
       - ./packages/fleetops/server/src/Http/Resources/v1/Index/Order.php:/fleetbase/api/vendor/fleetbase/fleetops-api/server/src/Http/Resources/v1/Index/Order.php
+      - ./docker/php/zz-security-hardening.ini:/usr/local/etc/php/conf.d/zz-security-hardening.ini:ro
     healthcheck:
       test: ["CMD", "php", "artisan", "queue:status"]
       interval: 30s
@@ -96,12 +104,13 @@ services:
 
   application:
     restart: unless-stopped
-    image: fleetbase/fleetbase-api:latest
+    image: futurelimo/fleetbase-api:php8.2.36
     volumes:
       - ./api/.env:/fleetbase/api/.env
       - ./api/storage/app:/fleetbase/api/storage/app
       - ./api/app:/fleetbase/api/app
       - ./packages/fleetops/server/src/Http/Resources/v1/Index/Order.php:/fleetbase/api/vendor/fleetbase/fleetops-api/server/src/Http/Resources/v1/Index/Order.php
+      - ./docker/php/zz-security-hardening.ini:/usr/local/etc/php/conf.d/zz-security-hardening.ini:ro
     environment:
       ENVIRONMENT: development
       DATABASE_URL: "mysql://root@database/fleetbase"

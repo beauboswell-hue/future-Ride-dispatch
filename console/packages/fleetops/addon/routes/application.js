@@ -13,12 +13,27 @@ export default class ApplicationRoute extends Route {
     @service fetch;
     @service currentUser;
     @service mapSettings;
+    @service sidebar;
 
     @action loading(transition) {
         const resource = getResourceNameFromTransition(transition, { humanize: true });
         this.loader.showOnInitialTransition(transition, 'section.next-view-section', {
             loadingMessage: (resource ? this.intl.t('common.loading-resource', { resource }) : this.intl.t('common.loading')) + '...',
         });
+    }
+
+    /**
+     * Fleet-Ops opens with the left sidebar collapsed so the
+     * Dispatch Grid gets the full width. Runs once per entry into the engine, not on
+     * every route change inside it, so a dispatcher who opens the menu keeps it open.
+     * Uses hide() rather than disable() so the header toggle keeps working.
+     */
+    activate() {
+        this.collapseSidebarOnEntry();
+    }
+
+    collapseSidebarOnEntry() {
+        this.sidebar.hide({ immediate: true });
     }
 
     async beforeModel() {

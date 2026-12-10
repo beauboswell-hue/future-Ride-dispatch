@@ -58,6 +58,7 @@ export default class OperationsOrdersIndexController extends Controller {
         'without_driver',
         'bulk_query',
         'layout',
+        'date',
         'drawerOpen',
         'drawerTab',
         'orderPanelOpen',
@@ -86,14 +87,16 @@ export default class OperationsOrdersIndexController extends Controller {
     @tracked orderConfig;
     @tracked bulkSearchValue = '';
     @tracked bulk_query = '';
-    @tracked layout = 'map';
+    /** Dispatch Grid is the default landing view; Map/Table/Board remain one click away. */
+    @tracked layout = 'grid';
+    /** Active Dispatch Grid date (YYYY-MM-DD or 'all'); null means today. */
+    @tracked date = null;
     @tracked isFutureLimoDrawerOpen = false;
 
     /** Ask AI dispatch assistant state (kept on the controller so it survives close/open). */
     @tracked isAiDrawerOpen = false;
     @tracked aiMessages = [];
     @tracked aiFocusRequest = null;
-    @tracked aiGridDate = null;
 
     /** action buttons */
     get actionButtons() {
@@ -477,9 +480,9 @@ export default class OperationsOrdersIndexController extends Controller {
         this.aiMessages = messages;
     }
 
-    @action
-    setAiGridDate(date) {
-        this.aiGridDate = date;
+    /** Grid date passed to Ask AI as context: a specific YYYY-MM-DD, else null (today / all dates). */
+    get aiGridDate() {
+        return /^\d{4}-\d{2}-\d{2}$/.test(this.date || '') ? this.date : null;
     }
 
     /** Highlight the order's grid row and open the existing order details drawer. */
@@ -495,6 +498,10 @@ export default class OperationsOrdersIndexController extends Controller {
         return this.orderActions.transition.view(publicId);
     }
 
+    @action setGridDate(date) {
+        this.date = date || null;
+    }
+
     @action changeLayout(mode) {
         this.layout = mode;
 
@@ -505,18 +512,57 @@ export default class OperationsOrdersIndexController extends Controller {
 
     @action
     toggleFutureLimoDrawer() {
-        this.isFutureLimoDrawerOpen = !this.isFutureLimoDrawerOpen;
         if (this.isFutureLimoDrawerOpen) {
-            this.setupDrawerEscListener();
-        } else {
-            this.teardownDrawerEscListener();
+            this.closeFutureLimoDrawer();
+            return;
         }
+        this.isFutureLimoDrawerOpen = true;
+        this.setupDrawerEscListener();
+        this.pushDrawerHistoryEntry();
     }
 
     @action
     closeFutureLimoDrawer() {
         this.isFutureLimoDrawerOpen = false;
         this.teardownDrawerEscListener();
+        this.popDrawerHistoryEntry();
+    }
+
+    /* Mobile Back button / swipe-back closes the Booking drawer instead of leaving the Orders view.
+       Phones and touch devices only, so desktop history behaviour is unchanged. */
+    drawerHistoryPushed = false;
+
+    get usesDrawerHistory() {
+        return typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(max-width: 639px), (pointer: coarse)').matches;
+    }
+
+    pushDrawerHistoryEntry() {
+        if (this.drawerHistoryPushed || !this.usesDrawerHistory) return;
+        // Same URL, Ember's own {path, uuid} kept, so the router treats Back as a no-op.
+        window.history.pushState({ ...(window.history.state ?? {}), futureLimoDrawer: true }, '', window.location.href);
+        this.drawerHistoryPushed = true;
+        window.addEventListener('popstate', this.handleDrawerPopState);
+    }
+
+    /** Closed by X, Esc or backdrop: drop our history entry so Back still leaves the page on the next press. */
+    popDrawerHistoryEntry() {
+        if (!this.drawerHistoryPushed) return;
+        this.drawerHistoryPushed = false;
+        window.removeEventListener('popstate', this.handleDrawerPopState);
+        if (window.history.state?.futureLimoDrawer) {
+            window.history.back();
+        }
+    }
+
+    @action
+    handleDrawerPopState() {
+        // Back already removed our entry: close without calling history.back() again.
+        this.drawerHistoryPushed = false;
+        window.removeEventListener('popstate', this.handleDrawerPopState);
+        if (this.isFutureLimoDrawerOpen) {
+            this.isFutureLimoDrawerOpen = false;
+            this.teardownDrawerEscListener();
+        }
     }
 
     @action
@@ -543,6 +589,7 @@ export default class OperationsOrdersIndexController extends Controller {
         this.teardownDrawerEscListener();
         if (typeof window !== 'undefined') {
             window.removeEventListener('keydown', this.handleAiShortcut);
+            window.removeEventListener('popstate', this.handleDrawerPopState);
         }
     }
 }

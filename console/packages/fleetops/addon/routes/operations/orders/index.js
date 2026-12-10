@@ -29,9 +29,13 @@ export default class OperationsOrdersIndexRoute extends Route {
         before: { refreshModel: true },
         type: { refreshModel: true },
         layout: { refreshModel: false },
+        date: { refreshModel: false },
     };
 
     model(params) {
-        return this.store.query('order', params);
+        // `layout` and `date` are client-side view state for the console, not API filters.
+        // eslint-disable-next-line no-unused-vars
+        const { layout, date, ...query } = params;
+        return this.store.query('order', query);
     }
 }

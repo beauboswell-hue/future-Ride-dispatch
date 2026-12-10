@@ -19,6 +19,22 @@ export default class OrderCreationService extends Service {
         return order;
     }
 
+    /**
+     * A pre-filled draft (e.g. Dispatch Grid "Copy Trip" / "Copy as Return") for the next visit to
+     * the New Order screen. Consumed once by the operations.orders.index.new route.
+     */
+    pendingDraft = null;
+
+    setPendingDraft(attrs) {
+        this.pendingDraft = attrs;
+    }
+
+    takePendingDraft() {
+        const draft = this.pendingDraft;
+        this.pendingDraft = null;
+        return draft;
+    }
+
     getContext(key) {
         return key ? this.context[key] : this.context;
     }
