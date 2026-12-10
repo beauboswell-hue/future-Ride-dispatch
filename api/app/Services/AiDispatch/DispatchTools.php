@@ -117,6 +117,21 @@ class DispatchTools
                 ],
             ],
             [
+                'name'        => 'search_orders_by_customer',
+                'description' => 'Find a customer\'s trips (past and upcoming) by passenger name, phone or email, newest first. Matches the passenger on the order and the linked customer record (case-insensitive, partial names allowed). Returns each trip\'s public_id, pickup time, status, passenger name/phone/email, pickup, drop-off and stops, vehicle choice, pax, child seats, luggage, driver and dispatch notes. Use it whenever the dispatcher asks to look up, find, check or copy a customer\'s trips.',
+                'parameters'  => [
+                    'type'       => 'object',
+                    'properties' => [
+                        'customer_query' => ['type' => 'string', 'description' => 'Passenger name (full or partial, e.g. "Todd Schwartz"), phone number or email.'],
+                        'date_from'      => ['type' => 'string', 'description' => 'Optional earliest pickup date, YYYY-MM-DD (or today/tomorrow/yesterday), company timezone.'],
+                        'date_to'        => ['type' => 'string', 'description' => 'Optional latest pickup date, YYYY-MM-DD (or today/tomorrow/yesterday), company timezone.'],
+                        'status'         => ['type' => 'string', 'description' => 'Optional status group (all, active, in_progress, upcoming, completed, canceled) or exact status code. Defaults to all.'],
+                        'limit'          => ['type' => 'integer', 'description' => 'Max trips to return (1-25). Defaults to 10.'],
+                    ],
+                    'required'   => ['customer_query'],
+                ],
+            ],
+            [
                 'name'        => 'search_customers',
                 'description' => 'Find existing customers (contacts) by name, phone or email. Use before creating an order to reuse a known customer\'s details.',
                 'parameters'  => [
@@ -149,10 +164,35 @@ class DispatchTools
                         'vehicle_type'    => ['type' => 'string', 'description' => 'e.g. Sedan, SUV, Sprinter.'],
                         'passenger_count' => ['type' => 'integer'],
                         'luggage_count'   => ['type' => 'integer'],
+                        'child_seats'     => ['type' => 'integer', 'description' => 'Number of child/booster seats.'],
                         'flight_number'   => ['type' => 'string', 'description' => 'Airline flight number, e.g. AA1234.'],
                         'notes'           => ['type' => 'string'],
                     ],
                     'required'   => ['passenger_name', 'pickup_datetime', 'pickup_address', 'dropoff_address'],
+                ],
+            ],
+            [
+                'name'        => 'prepare_copy_trip',
+                'description' => 'PREPARE (does not save) a new trip copied from an existing order: passenger, phone, email, pickup, drop-off, stops, vehicle choice, pax, child seats, luggage, notes and any stored quote carry over, with a new pickup date/time. The driver is left unassigned unless "driver" is given. Returns a confirmation card the dispatcher must approve. Find the source with search_orders_by_customer first. Any other field passed here overrides the copied value.',
+                'parameters'  => [
+                    'type'       => 'object',
+                    'properties' => [
+                        'source_order_id' => ['type' => 'string', 'description' => 'public_id of the order to copy (e.g. order_hfL5KWnBuA).'],
+                        'pickup_datetime' => ['type' => 'string', 'description' => 'New pickup in company local time, YYYY-MM-DD HH:MM (24h). For "same time", reuse the source pickup time of day.'],
+                        'driver'          => ['type' => 'string', 'description' => 'Only if the dispatcher asked for a driver: name or driver public_id.'],
+                        'passenger_name'  => ['type' => 'string'],
+                        'passenger_phone' => ['type' => 'string'],
+                        'passenger_email' => ['type' => 'string'],
+                        'pickup_address'  => ['type' => 'string', 'description' => 'Only to change the pickup.'],
+                        'dropoff_address' => ['type' => 'string', 'description' => 'Only to change the drop-off.'],
+                        'vehicle_type'    => ['type' => 'string'],
+                        'passenger_count' => ['type' => 'integer'],
+                        'luggage_count'   => ['type' => 'integer'],
+                        'child_seats'     => ['type' => 'integer'],
+                        'flight_number'   => ['type' => 'string', 'description' => 'Flight numbers are not copied; pass one only if the dispatcher gives it.'],
+                        'notes'           => ['type' => 'string', 'description' => 'Replaces the copied dispatch notes.'],
+                    ],
+                    'required'   => ['source_order_id', 'pickup_datetime'],
                 ],
             ],
             [
@@ -204,8 +244,16 @@ class DispatchTools
                 'lookup_order'                 => $this->lookupOrder((string) ($input['public_id'] ?? '')),
                 'get_drivers_status'           => $this->getDriversStatus($input['date'] ?? null),
                 'search_customers'             => $this->searchCustomers((string) ($input['query'] ?? '')),
+                'search_orders_by_customer'    => $this->searchOrdersByCustomer(
+                    (string) ($input['customer_query'] ?? ''),
+                    $input['date_from'] ?? null,
+                    $input['date_to'] ?? null,
+                    $input['status'] ?? null,
+                    $input['limit'] ?? null
+                ),
                 'find_places'                  => $this->findPlaces((string) ($input['query'] ?? '')),
                 'prepare_create_order',
+                'prepare_copy_trip',
                 'prepare_assign_driver',
                 'prepare_update_order_status'  => $this->prepare($name, $input),
                 default                        => ['error' => "Unknown tool: {$name}"],
@@ -249,41 +297,7 @@ class DispatchTools
         [$start, $end, $label] = $this->resolveDay($date);
         $status                = Str::lower(trim((string) ($status ?: 'active')));
 
-        $query = $this->scheduledBetween($this->baseQuery(), $start, $end);
-
-        switch ($status) {
-            case 'all':
-                break;
-            case 'active':
-            case 'open':
-                $query->whereNotIn('status', self::TERMINAL_STATUSES);
-                break;
-            case 'in_progress':
-            case 'in-progress':
-            case 'underway':
-                $query->where(function (Builder $q) {
-                    $q->whereIn('status', self::IN_PROGRESS_STATUSES)
-                        ->orWhere(function (Builder $q) {
-                            $q->where('started', 1)->whereNotIn('status', self::TERMINAL_STATUSES);
-                        });
-                });
-                break;
-            case 'upcoming':
-                $query->whereIn('status', self::UPCOMING_STATUSES)->where(function (Builder $q) {
-                    $q->whereNull('started')->orWhere('started', 0);
-                });
-                break;
-            case 'canceled':
-            case 'cancelled':
-                $query->whereIn('status', ['canceled', 'cancelled']);
-                break;
-            default:
-                // Exact status code; only allow a safe slug-shaped value.
-                if (!preg_match('/^[a-z0-9_\-]{1,64}$/', $status)) {
-                    throw new \InvalidArgumentException('Invalid status value.');
-                }
-                $query->where('status', $status);
-        }
+        $query = $this->applyStatusFilter($this->scheduledBetween($this->baseQuery(), $start, $end), $status);
 
         $orders = $query->orderByRaw('COALESCE(scheduled_at, created_at) asc')->limit(self::MAX_ROWS)->get();
 
@@ -404,6 +418,97 @@ class DispatchTools
         return ['count' => $rows->count(), 'customers' => $rows->toArray()];
     }
 
+    /**
+     * A customer's trips, newest first, matched on the passenger stored on the order
+     * (meta passenger_name / phone / email) or the linked customer contact.
+     * Every value from the model is bound, never interpolated; JSON paths are constants.
+     */
+    public function searchOrdersByCustomer(string $customerQuery, ?string $dateFrom = null, ?string $dateTo = null, ?string $status = null, $limit = null): array
+    {
+        $customerQuery = trim($customerQuery);
+        if (Str::length($customerQuery) < 2) {
+            throw new \InvalidArgumentException('customer_query must be at least 2 characters.');
+        }
+        $limit  = max(1, min(25, is_numeric($limit) ? (int) $limit : 10));
+        $status = Str::lower(trim((string) ($status ?: 'all')));
+
+        $lower  = Str::lower(Str::limit($customerQuery, 80, ''));
+        $like   = fn (string $v) => '%' . addcslashes($v, '%_\\') . '%';
+        $tokens = array_slice(array_values(array_filter(preg_split('/[\s,]+/u', $lower), fn ($t) => Str::length($t) >= 2)), 0, 4);
+        $digits = preg_replace('/\D+/', '', $customerQuery);
+        if (strlen($digits) === 11 && $digits[0] === '1') {
+            $digits = substr($digits, 1); // +1 country code
+        }
+        $byPhone = strlen($digits) >= 7;
+
+        // Linked customer contacts that match the same way.
+        $contactUuids = Contact::where('company_uuid', $this->companyUuid)
+            ->where(function (Builder $q) use ($tokens, $lower, $like, $digits, $byPhone) {
+                if ($tokens) {
+                    $q->where(function (Builder $n) use ($tokens, $like) {
+                        foreach ($tokens as $t) {
+                            $n->whereRaw('LOWER(name) LIKE ?', [$like($t)]);
+                        }
+                    });
+                }
+                $q->orWhereRaw('LOWER(email) LIKE ?', [$like($lower)]);
+                if ($byPhone) {
+                    $q->orWhereRaw("REGEXP_REPLACE(phone, '[^0-9]', '') LIKE ?", ['%' . $digits . '%']);
+                }
+            })
+            ->limit(200)
+            ->pluck('uuid')
+            ->all();
+
+        $query = $this->baseQuery()
+            ->with('payload.waypoints')
+            ->where(function (Builder $w) use ($tokens, $lower, $like, $digits, $byPhone, $contactUuids) {
+                foreach (['passenger_name', 'customer_name'] as $key) {
+                    if ($tokens) {
+                        $w->orWhere(function (Builder $n) use ($tokens, $like, $key) {
+                            foreach ($tokens as $t) {
+                                $n->whereRaw("LOWER(JSON_UNQUOTE(JSON_EXTRACT(meta, '$.{$key}'))) LIKE ?", [$like($t)]);
+                            }
+                        });
+                    }
+                }
+                foreach (['passenger_email', 'customer_email'] as $key) {
+                    $w->orWhereRaw("LOWER(JSON_UNQUOTE(JSON_EXTRACT(meta, '$.{$key}'))) LIKE ?", [$like($lower)]);
+                }
+                if ($byPhone) {
+                    foreach (['passenger_phone', 'customer_phone'] as $key) {
+                        $w->orWhereRaw("REGEXP_REPLACE(JSON_UNQUOTE(JSON_EXTRACT(meta, '$.{$key}')), '[^0-9]', '') LIKE ?", ['%' . $digits . '%']);
+                    }
+                }
+                if ($contactUuids) {
+                    $w->orWhereIn('customer_uuid', $contactUuids);
+                }
+            });
+
+        if ($dateFrom !== null && trim((string) $dateFrom) !== '') {
+            [$fromStart] = $this->resolveDay((string) $dateFrom);
+            $query->whereRaw('COALESCE(scheduled_at, created_at) >= ?', [$fromStart]);
+        }
+        if ($dateTo !== null && trim((string) $dateTo) !== '') {
+            [, $toEnd] = $this->resolveDay((string) $dateTo);
+            $query->whereRaw('COALESCE(scheduled_at, created_at) <= ?', [$toEnd]);
+        }
+
+        $orders = $this->applyStatusFilter($query, $status)
+            ->orderByRaw('COALESCE(scheduled_at, created_at) desc')
+            ->limit($limit)
+            ->get();
+
+        return [
+            'customer_query' => $customerQuery,
+            'timezone'       => $this->timezone,
+            'status'         => $status,
+            'count'          => $orders->count(),
+            'limit'          => $limit,
+            'orders'         => $orders->map(fn (Order $o) => $this->tripDetails($o))->all(),
+        ];
+    }
+
     public function findPlaces(string $query): array
     {
         $query = trim($query);
@@ -444,6 +549,7 @@ class DispatchTools
 
         $result = match ($tool) {
             'prepare_create_order'        => $this->actions->prepareCreateOrder($input),
+            'prepare_copy_trip'           => $this->actions->prepareCopyTrip($input),
             'prepare_assign_driver'       => $this->actions->prepareAssignDriver($input),
             'prepare_update_order_status' => $this->actions->prepareUpdateOrderStatus($input),
         };
@@ -465,6 +571,48 @@ class DispatchTools
         return Order::query()
             ->where('company_uuid', $this->companyUuid)
             ->with(['payload.pickup', 'payload.dropoff', 'payload.entities', 'driverAssigned', 'customer']);
+    }
+
+    /**
+     * Apply a status group (active, in_progress, upcoming, completed, canceled, all) or an exact status code.
+     */
+    protected function applyStatusFilter(Builder $query, string $status): Builder
+    {
+        switch ($status) {
+            case 'all':
+                break;
+            case 'active':
+            case 'open':
+                $query->whereNotIn('status', self::TERMINAL_STATUSES);
+                break;
+            case 'in_progress':
+            case 'in-progress':
+            case 'underway':
+                $query->where(function (Builder $q) {
+                    $q->whereIn('status', self::IN_PROGRESS_STATUSES)
+                        ->orWhere(function (Builder $q) {
+                            $q->where('started', 1)->whereNotIn('status', self::TERMINAL_STATUSES);
+                        });
+                });
+                break;
+            case 'upcoming':
+                $query->whereIn('status', self::UPCOMING_STATUSES)->where(function (Builder $q) {
+                    $q->whereNull('started')->orWhere('started', 0);
+                });
+                break;
+            case 'canceled':
+            case 'cancelled':
+                $query->whereIn('status', ['canceled', 'cancelled']);
+                break;
+            default:
+                // Exact status code; only allow a safe slug-shaped value.
+                if (!preg_match('/^[a-z0-9_\-]{1,64}$/', $status)) {
+                    throw new \InvalidArgumentException('Invalid status value.');
+                }
+                $query->where('status', $status);
+        }
+
+        return $query;
     }
 
     /**
@@ -539,6 +687,30 @@ class DispatchTools
         $this->referenced[$order->public_id] = Arr::only($row, ['public_id', 'pickup_time', 'pickup_time_local', 'pickup_address', 'dropoff_address', 'status', 'passenger_name', 'driver']);
 
         return $row;
+    }
+
+    /**
+     * Everything a dispatcher needs to recognise (or copy) a trip.
+     */
+    protected function tripDetails(Order $order): array
+    {
+        $meta      = $this->metaSources($order);
+        $waypoints = data_get($order, 'payload.waypoints');
+        $notes     = $this->firstMeta($meta, ['notes', 'special_instructions', 'comments']);
+        if ($notes === null && $order->notes && !Str::contains($order->notes, 'PASSENGER:')) {
+            $notes = $order->notes; // generated web-booking blocks just repeat the fields below
+        }
+
+        return array_merge($this->summarize($order), [
+            'scheduled_at'    => $this->isoLocal($order->scheduled_at),
+            'passenger_phone' => $this->firstMeta($meta, ['passenger_phone', 'customer_phone']) ?? data_get($order, 'customer.phone'),
+            'passenger_email' => $this->firstMeta($meta, ['passenger_email', 'customer_email']) ?? data_get($order, 'customer.email'),
+            'waypoints'       => $waypoints ? collect($waypoints)->map(fn ($p) => $this->placeLabel($p))->filter()->values()->all() : [],
+            'vehicle_choice'  => $this->firstMeta($meta, ['vehicle_selection', 'vehicle_type', 'vehicle']),
+            'child_seats'     => $this->countFrom($meta, ['child_seats', 'seats', 'child_seats_count', 'child_seat_count'], null, []),
+            'flight_number'   => $this->firstMeta($meta, ['flight_number', 'flight', 'flight_no']),
+            'dispatch_notes'  => $notes !== null ? Str::limit((string) $notes, 500) : null,
+        ]);
     }
 
     protected function metaSources(Order $order): array

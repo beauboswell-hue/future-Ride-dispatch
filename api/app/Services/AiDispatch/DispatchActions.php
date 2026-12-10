@@ -77,11 +77,16 @@ class DispatchActions
 
     // ================================================================ prepare
 
-    public function prepareCreateOrder(array $in): array
+    /**
+     * @param array|null $copy set by prepareCopyTrip(): source order, source place uuids to duplicate,
+     *                         extra meta to carry over and an optional driver to assign
+     */
+    public function prepareCreateOrder(array $in, ?array $copy = null): array
     {
         if ($denied = $this->denied('create_order')) {
             return $denied;
         }
+        $tool = $copy ? 'prepare_copy_trip' : 'prepare_create_order';
 
         $errors   = [];
         $warnings = [];
@@ -130,6 +135,10 @@ class DispatchActions
 
         $pax     = $this->intOrNull($in['passenger_count'] ?? null);
         $luggage = $this->intOrNull($in['luggage_count'] ?? null);
+        $seats   = $this->intOrNull($in['child_seats'] ?? null);
+        if ($seats !== null && ($seats < 0 || $seats > 10)) {
+            $errors[] = 'child_seats must be between 0 and 10.';
+        }
         if ($pax !== null && ($pax < 1 || $pax > 60)) {
             $errors[] = 'passenger_count must be between 1 and 60.';
         }
@@ -146,12 +155,13 @@ class DispatchActions
         $notes   = $this->clean($in['notes'] ?? '', 1000);
 
         if ($errors) {
-            return ['ok' => false, 'errors' => $errors, 'hint' => 'Ask the dispatcher for the missing or invalid details, then call prepare_create_order again.'];
+            return ['ok' => false, 'errors' => $errors, 'hint' => "Ask the dispatcher for the missing or invalid details, then call {$tool} again."];
         }
 
         // Verify addresses up front so the dispatcher sees problems before approving.
-        $pickupCheck  = $this->checkAddress($pickupAddress);
-        $dropoffCheck = $this->checkAddress($dropoffAddress);
+        // Places reused from a copied order are already on the map; only geocode typed addresses.
+        $pickupCheck  = !empty($copy['pickup_place_uuid']) ? ['found' => true, 'status' => 'SOURCE', 'label' => $pickupAddress] : $this->checkAddress($pickupAddress);
+        $dropoffCheck = !empty($copy['dropoff_place_uuid']) ? ['found' => true, 'status' => 'SOURCE', 'label' => $dropoffAddress] : $this->checkAddress($dropoffAddress);
         foreach (['Pickup' => $pickupCheck, 'Drop-off' => $dropoffCheck] as $label => $check) {
             if (!$check['found']) {
                 $warnings[] = "{$label} address could not be verified on the map ({$check['status']}); it will be saved as typed.";
@@ -167,6 +177,18 @@ class DispatchActions
             $warnings[] = "Will link to existing customer {$customer->name} ({$customer->public_id}).";
         }
 
+        if ($duplicate = $this->nearbyTripFor($name, $phone, $pickupAt)) {
+            $warnings[] = "Possible duplicate: {$duplicate->public_id} for this passenger is already scheduled at " . $this->localTime($duplicate->scheduled_at)->format('M j g:i A') . '.';
+        }
+
+        $driver = $copy['driver'] ?? null;
+        if ($driver) {
+            $warnings[] = "Also assigns {$driver->name}" . ($driver->online ? '.' : ' (currently offline).');
+        }
+        foreach ($copy['warnings'] ?? [] as $w) {
+            $warnings[] = $w;
+        }
+
         $params = [
             'passenger_name'  => $name,
             'passenger_phone' => $phone,
@@ -179,8 +201,20 @@ class DispatchActions
             'luggage_count'   => $luggage,
             'flight_number'   => $flight ?: null,
             'notes'           => $notes ?: null,
+            'child_seats'     => $seats,
             'customer_uuid'   => $customer?->uuid,
         ];
+        if ($copy) {
+            $params += [
+                'source_order_public_id' => $copy['source']->public_id,
+                'pickup_place_uuid'      => $copy['pickup_place_uuid'] ?? null,
+                'dropoff_place_uuid'     => $copy['dropoff_place_uuid'] ?? null,
+                'waypoint_place_uuids'   => $copy['waypoint_place_uuids'] ?? [],
+                'extra_meta'             => $copy['extra_meta'] ?? [],
+                'driver_uuid'            => $driver?->uuid,
+            ];
+        }
+        $stops = $copy['waypoint_labels'] ?? [];
 
         $fields = array_values(array_filter([
             ['label' => 'Passenger', 'value' => $name],
@@ -188,21 +222,143 @@ class DispatchActions
             $email ? ['label' => 'Email', 'value' => $email] : null,
             ['label' => 'Pickup time', 'value' => $pickupAt->format('D M j, Y g:i A T')],
             ['label' => 'Pickup', 'value' => $pickupCheck['label'] ?? $pickupAddress],
+            $stops ? ['label' => 'Stops', 'value' => implode(' → ', $stops)] : null,
             ['label' => 'Drop-off', 'value' => $dropoffCheck['label'] ?? $dropoffAddress],
             $vehicle ? ['label' => 'Vehicle', 'value' => $vehicle] : null,
             ['label' => 'Passengers', 'value' => $pax ?? '—'],
             ['label' => 'Luggage', 'value' => $luggage ?? '—'],
+            $seats !== null ? ['label' => 'Child seats', 'value' => $seats] : null,
             $flight ? ['label' => 'Flight', 'value' => $flight] : null,
             $notes ? ['label' => 'Notes', 'value' => $notes] : null,
+            $copy ? ['label' => 'Driver', 'value' => $driver ? $driver->name : 'Unassigned'] : null,
+            $copy ? ['label' => 'Copied from', 'value' => $copy['source']->public_id] : null,
         ]));
 
+        $effects = ['Sends the dispatch SMS alert and the customer confirmation SMS', 'Adds a Google Calendar event'];
+        if ($driver) {
+            $effects[] = "Assigns {$driver->name} (driver assignment notifications apply)";
+        }
+
         return $this->storePending('create_order', $params, [
-            'title'   => 'Create new order',
-            'summary' => "New trip for {$name} on " . $pickupAt->format('M j \a\t g:i A') . '.',
+            'title'   => $copy ? 'Copy trip' : 'Create new order',
+            'summary' => ($copy ? "Copy of {$copy['source']->public_id} " : 'New trip ') . "for {$name} on " . $pickupAt->format('M j \a\t g:i A') . '.',
             'fields'  => $fields,
-            'effects' => ['Sends the dispatch SMS alert and the customer confirmation SMS', 'Adds a Google Calendar event'],
+            'effects' => $effects,
             'date'    => $pickupAt->toDateString(),
         ], $warnings);
+    }
+
+    /** Meta keys copied as-is from the source order (besides the passenger/vehicle/pax/seats fields). */
+    protected const COPY_META_KEYS = ['luggage', 'bags', 'num_bags', 'bag_count', 'suitcases', 'special_instructions', 'comments'];
+
+    /** Meta key fragments that identify a stored quote / rate, also copied. */
+    protected const COPY_META_PRICE_PATTERN = '/(^|[_-])(quote|quoted|price|fare|rate|amount|currency|gratuity|tip|tolls?|surcharge|discount|total|subtotal)([_-]|$)/i';
+
+    /**
+     * PREPARE a new trip copied from an existing order (same company). Passenger, places, stops,
+     * vehicle, pax, seats, luggage, notes and any stored quote carry over; the pickup time is new;
+     * no driver unless one is asked for. Fields in $in override the copied values.
+     */
+    public function prepareCopyTrip(array $in): array
+    {
+        if ($denied = $this->denied('create_order')) {
+            return $denied;
+        }
+
+        $source = $this->findOrder((string) ($in['source_order_id'] ?? ''));
+        if (!$source) {
+            return ['ok' => false, 'errors' => ['Source order not found for this company. Use search_orders_by_customer to find it.']];
+        }
+        $source->loadMissing(['payload.pickup', 'payload.dropoff', 'payload.waypoints', 'customer']);
+
+        $meta = $source->meta;
+        $meta = is_array($meta) ? $meta : (json_decode(json_encode($meta), true) ?: []);
+        $pick = function (array $keys) use ($meta) {
+            foreach ($keys as $key) {
+                $val = $meta[$key] ?? null;
+                if (is_scalar($val) && trim((string) $val) !== '' && !in_array(Str::lower(trim((string) $val)), ['n/a', 'none', 'null', '-'], true)) {
+                    return $val;
+                }
+            }
+
+            return null;
+        };
+
+        $pickupPlace  = data_get($source, 'payload.pickup');
+        $dropoffPlace = data_get($source, 'payload.dropoff');
+
+        $notes = $pick(['notes']);
+        if ($notes === null && $source->notes && !Str::contains($source->notes, ['PASSENGER:', 'Future Limo Dispatch'])) {
+            $notes = $source->notes; // generated web-booking blocks are rebuilt by OrderObserver for the new order
+        }
+
+        $copied = [
+            'passenger_name'  => $pick(['passenger_name', 'customer_name']) ?? data_get($source, 'customer.name'),
+            'passenger_phone' => $pick(['passenger_phone', 'customer_phone']) ?? data_get($source, 'customer.phone'),
+            'passenger_email' => $pick(['passenger_email', 'customer_email']) ?? data_get($source, 'customer.email'),
+            'pickup_address'  => $this->placeLabel($pickupPlace),
+            'dropoff_address' => $this->placeLabel($dropoffPlace),
+            'vehicle_type'    => $pick(['vehicle_selection', 'vehicle_type', 'vehicle']),
+            'passenger_count' => $pick(['passenger_count', 'passengers', 'pax', 'num_passengers', 'pax_count']),
+            'luggage_count'   => $pick(['luggage_count', 'luggage', 'bags', 'num_bags', 'bag_count']),
+            'child_seats'     => $pick(['child_seats', 'seats', 'child_seats_count', 'child_seat_count']),
+            'notes'           => $notes,
+        ];
+
+        // Dispatcher-supplied values win over the copy.
+        $merged = $copied;
+        foreach (['passenger_name', 'passenger_phone', 'passenger_email', 'pickup_address', 'dropoff_address', 'vehicle_type', 'passenger_count', 'luggage_count', 'child_seats', 'notes', 'flight_number'] as $key) {
+            if (array_key_exists($key, $in) && $in[$key] !== null && $in[$key] !== '') {
+                $merged[$key] = $in[$key];
+            }
+        }
+        $merged['pickup_datetime'] = $in['pickup_datetime'] ?? null;
+
+        // Reuse the source places (exact coordinates) unless the dispatcher changed that address.
+        $pickupChanged  = !empty($in['pickup_address']) && trim((string) $in['pickup_address']) !== (string) $copied['pickup_address'];
+        $dropoffChanged = !empty($in['dropoff_address']) && trim((string) $in['dropoff_address']) !== (string) $copied['dropoff_address'];
+
+        $copyWarnings = [];
+        if ($flight = $pick(['flight_number', 'flight', 'flight_no'])) {
+            if (empty($in['flight_number'])) {
+                $copyWarnings[] = "The source trip had flight {$flight}; flight numbers are not copied.";
+            }
+        }
+
+        $driver = null;
+        if (!empty($in['driver'])) {
+            if ($denied = $this->denied('assign_driver')) {
+                return $denied;
+            }
+            $match = $this->matchDriver((string) $in['driver']);
+            if (isset($match['error'])) {
+                return ['ok' => false, 'errors' => [$match['error']], 'candidates' => $match['candidates'] ?? []];
+            }
+            $driver = $match['driver'];
+        }
+
+        $extraMeta = [];
+        foreach ($meta as $key => $val) {
+            if (!is_string($key) || !(is_scalar($val) || is_array($val))) {
+                continue;
+            }
+            if (in_array($key, self::COPY_META_KEYS, true) || preg_match(self::COPY_META_PRICE_PATTERN, $key)) {
+                $extraMeta[$key] = $val;
+            }
+        }
+
+        $waypoints = collect(data_get($source, 'payload.waypoints') ?? []);
+
+        return $this->prepareCreateOrder($merged, [
+            'source'               => $source,
+            'pickup_place_uuid'    => !$pickupChanged ? $pickupPlace?->uuid : null,
+            'dropoff_place_uuid'   => !$dropoffChanged ? $dropoffPlace?->uuid : null,
+            'waypoint_place_uuids' => $waypoints->pluck('uuid')->filter()->values()->all(),
+            'waypoint_labels'      => $waypoints->map(fn ($p) => $this->placeLabel($p))->filter()->values()->all(),
+            'extra_meta'           => $extraMeta,
+            'driver'               => $driver,
+            'warnings'             => $copyWarnings,
+        ]);
     }
 
     public function prepareAssignDriver(array $in): array
@@ -375,9 +531,21 @@ class DispatchActions
             throw new AssistantException('No transport order type is configured for this company.', 422);
         }
 
+        // Copies may also assign a driver: check that permission before writing anything.
+        $driver = null;
+        if (!empty($p['driver_uuid'])) {
+            if ($denied = $this->denied('assign_driver')) {
+                throw new AssistantException($denied['errors'][0], 403);
+            }
+            $driver = Driver::where(['uuid' => $p['driver_uuid'], 'company_uuid' => $this->companyUuid])->with('user')->first();
+            if (!$driver) {
+                throw new AssistantException('That driver is no longer available. Ask the assistant to prepare the copy again.', 409);
+            }
+        }
+
         $order = DB::transaction(function () use ($p, $orderConfig) {
-            $pickup  = $this->resolvePlace($p['pickup_address'], 'pickup', $p['passenger_name']);
-            $dropoff = $this->resolvePlace($p['dropoff_address'], 'dropoff', $p['passenger_name']);
+            $pickup  = !empty($p['pickup_place_uuid']) ? $this->clonePlace($p['pickup_place_uuid']) : $this->resolvePlace($p['pickup_address'], 'pickup', $p['passenger_name']);
+            $dropoff = !empty($p['dropoff_place_uuid']) ? $this->clonePlace($p['dropoff_place_uuid']) : $this->resolvePlace($p['dropoff_address'], 'dropoff', $p['passenger_name']);
 
             // Same payload steps as FleetOps Api\v1\OrderController::create.
             $payload = new Payload();
@@ -389,23 +557,36 @@ class DispatchActions
             $payload->setDropoff($dropoff);
             $payload->save();
 
+            // Intermediate stops (copied trips): same call FleetOps' OrderController::create makes after saving the payload.
+            if (!empty($p['waypoint_place_uuids'])) {
+                $payload->setWaypoints(array_map(fn ($uuid) => ['place_uuid' => $this->clonePlace($uuid)->uuid], $p['waypoint_place_uuids']));
+            }
+
             $customer = $p['customer_uuid'] ? Contact::where(['uuid' => $p['customer_uuid'], 'company_uuid' => $this->companyUuid])->first() : null;
             if (!$customer) {
                 $customer = $this->createCustomer($p);
             }
 
-            $meta = array_filter([
-                'passenger_name'  => $p['passenger_name'],
-                'passenger_phone' => $p['passenger_phone'],
-                'passenger_email' => $p['passenger_email'],
-                'passenger_count' => $p['passenger_count'],
-                'luggage_count'   => $p['luggage_count'],
+            // Same alias keys the web-booking form writes, so the console (vehicleChoice/pax/seats)
+            // and WebBookingNoteFormatter read them without fallbacks.
+            $meta = array_filter(array_merge($p['extra_meta'] ?? [], [
+                'passenger_name'    => $p['passenger_name'],
+                'passenger_phone'   => $p['passenger_phone'],
+                'passenger_email'   => $p['passenger_email'],
+                'passenger_count'   => $p['passenger_count'],
+                'passengers'        => $p['passenger_count'],
+                'pax'               => $p['passenger_count'],
+                'luggage_count'     => $p['luggage_count'],
+                'child_seats'       => $p['child_seats'] ?? null,
+                'seats'             => $p['child_seats'] ?? null,
                 'vehicle_selection' => $p['vehicle_type'],
-                'vehicle_type'    => $p['vehicle_type'],
-                'flight_number'   => $p['flight_number'],
-                'notes'           => $p['notes'],
-                'created_via'     => 'ai_dispatch_assistant',
-            ], fn ($v) => $v !== null && $v !== '');
+                'vehicle_type'      => $p['vehicle_type'],
+                'vehicle'           => $p['vehicle_type'],
+                'flight_number'     => $p['flight_number'],
+                'notes'             => $p['notes'],
+                'copied_from'       => $p['source_order_public_id'] ?? null,
+                'created_via'       => 'ai_dispatch_assistant',
+            ]), fn ($v) => $v !== null && $v !== '');
 
             $input = [
                 'company_uuid'          => $this->companyUuid,
@@ -432,8 +613,22 @@ class DispatchActions
             event(new OrderReady($order));
         })->afterCommit();
 
+        $message = "Created order {$order->public_id}" . (!empty($p['source_order_public_id']) ? " (copy of {$p['source_order_public_id']})" : '') . '.';
+        if ($driver) {
+            try {
+                if ($driver->vehicle_uuid && !$order->vehicle_assigned_uuid) {
+                    $order->vehicle_assigned_uuid = $driver->vehicle_uuid;
+                }
+                $order->assignDriver($driver); // same as executeAssignDriver
+                $message .= " Assigned {$driver->name}.";
+            } catch (\Throwable $e) {
+                Log::warning('[ai-dispatch] driver assignment after copy failed', ['order' => $order->public_id, 'error' => $e->getMessage()]);
+                $message .= " The order was created, but assigning {$driver->name} failed; assign the driver manually.";
+            }
+        }
+
         return [
-            'message'         => "Created order {$order->public_id}.",
+            'message'         => $message,
             'order_public_id' => $order->public_id,
             'date'            => $this->localTime($order->scheduled_at)?->toDateString(),
         ];
@@ -718,6 +913,44 @@ class DispatchActions
 
             return null;
         }
+    }
+
+    /**
+     * Fresh copy of one of this company's places, so the new order never shares (and later edits) the source's rows.
+     */
+    protected function clonePlace(string $uuid): Place
+    {
+        $source = Place::where(['uuid' => $uuid, 'company_uuid' => $this->companyUuid])->first();
+        if (!$source) {
+            throw new AssistantException('A place on the source trip no longer exists. Ask the assistant to prepare the copy again.', 409);
+        }
+        $place = $source->replicate(['id', 'uuid', 'public_id', '_key', 'created_at', 'updated_at', 'deleted_at']);
+        $place->save();
+
+        return $place;
+    }
+
+    /**
+     * Another live trip for the same passenger within an hour of $at (name + phone), if any.
+     */
+    protected function nearbyTripFor(string $name, ?string $phone, Carbon $at): ?Order
+    {
+        if ($name === '') {
+            return null;
+        }
+        $digits = $phone ? substr(preg_replace('/\D+/', '', $phone), -10) : '';
+
+        return Order::where('company_uuid', $this->companyUuid)
+            ->whereNotIn('status', DispatchTools::TERMINAL_STATUSES)
+            ->whereBetween('scheduled_at', [$at->copy()->subHour()->utc(), $at->copy()->addHour()->utc()])
+            ->where(function ($q) use ($name, $digits) {
+                $q->whereRaw("LOWER(JSON_UNQUOTE(JSON_EXTRACT(meta, '$.passenger_name'))) = ?", [Str::lower($name)]);
+                if (strlen($digits) >= 7) {
+                    $q->orWhereRaw("REGEXP_REPLACE(JSON_UNQUOTE(JSON_EXTRACT(meta, '$.passenger_phone')), '[^0-9]', '') LIKE ?", ['%' . $digits]);
+                }
+            })
+            ->orderBy('scheduled_at')
+            ->first();
     }
 
     protected function resolvePlace(string $address, string $type, string $passengerName): Place
