@@ -15,3 +15,6 @@ allowBuilds:
   "@fortawesome/free-solid-svg-icons": false
   core-js: false
   fsevents: false
+patchedDependencies:
+  "@fleetbase/fleetops-data@0.1.33": patches/@fleetbase__fleetops-data@0.1.33.patch
+  "@fleetbase/ember-core@0.3.19": patches/@fleetbase__ember-core@0.3.19.patch

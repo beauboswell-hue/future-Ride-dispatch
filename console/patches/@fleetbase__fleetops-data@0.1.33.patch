@@ -1,0 +1,185 @@
+diff --git a/addon/models/order.js b/addon/models/order.js
+index a444b72..b23cf53 100644
+--- a/addon/models/order.js
++++ b/addon/models/order.js
+@@ -179,6 +179,180 @@ export default class OrderModel extends Model {
+         return 'None';
+     }
+ 
++    /** @computed */
++    @computed('vehicle_assigned.{displayName,name,type}', 'meta', 'payload.meta', 'notes')
++    get vehicleChoice() {
++        if (this.vehicle_assigned?.displayName || this.vehicle_assigned?.name || this.vehicle_assigned?.type) {
++            return this.vehicle_assigned.displayName || this.vehicle_assigned.name || this.vehicle_assigned.type;
++        }
++
++        const resolveMeta = (m) => {
++            if (!m) return {};
++            if (typeof m === 'string') {
++                try {
++                    return JSON.parse(m);
++                } catch (e) {
++                    return {};
++                }
++            }
++            return m;
++        };
++
++        const isValid = (v) => {
++            if (v === undefined || v === null) return false;
++            const str = String(v).trim().toLowerCase();
++            return str !== '' && !['n/a', 'none', 'null', 'undefined', '-'].includes(str);
++        };
++
++        const meta = resolveMeta(this.meta);
++        const fromMeta = meta.vehicle_selection || meta.vehicle_type || meta.vehicle || meta.selected_vehicle || meta.carChoice || meta.car_choice || meta.vehicle_name || meta.car;
++        if (isValid(fromMeta)) {
++            return String(fromMeta).trim();
++        }
++
++        const payloadMeta = resolveMeta(this.payload?.meta);
++        const fromPayload = payloadMeta.vehicle_selection || payloadMeta.vehicle_type || payloadMeta.vehicle || payloadMeta.selected_vehicle || payloadMeta.carChoice || payloadMeta.car_choice;
++        if (isValid(fromPayload)) {
++            return String(fromPayload).trim();
++        }
++
++        let firstEntity = null;
++        try {
++            const entities = this.payload?.hasMany ? this.payload.hasMany('entities').value() : this.payload?.entities;
++            if (entities && entities.length > 0) {
++                firstEntity = entities.objectAt ? entities.objectAt(0) : entities[0];
++            }
++        } catch (e) {}
++
++        if (firstEntity) {
++            const entityMeta = resolveMeta(firstEntity.meta);
++            const fromEntityMeta = entityMeta.vehicle_selection || entityMeta.vehicle_type || entityMeta.vehicle || entityMeta.car_choice;
++            if (isValid(fromEntityMeta)) {
++                return String(fromEntityMeta).trim();
++            }
++            const entityName = firstEntity.name || firstEntity.type;
++            if (isValid(entityName) && !['parcel', 'item', 'package', 'entity'].includes(String(entityName).toLowerCase())) {
++                return String(entityName).trim();
++            }
++        }
++
++        if (this.notes && typeof this.notes === 'string') {
++            const match = this.notes.match(/VEHICLE:\s*([^|\r\n]+)/i)
++                || this.notes.match(/Car:\s*([^|\r\n]+)/i)
++                || this.notes.match(/CAR_CHOICE:\s*([^|\r\n]+)/i)
++                || this.notes.match(/Vehicle\s*Choice:\s*([^|\r\n]+)/i);
++            if (match && isValid(match[1])) {
++                return match[1].trim();
++            }
++        }
++
++        return '-';
++    }
++
++    @computed('meta', 'payload.meta', 'notes')
++    get paxCount() {
++        const resolveMeta = (m) => {
++            if (!m) return {};
++            if (typeof m === 'string') {
++                try {
++                    return JSON.parse(m);
++                } catch (e) {
++                    return {};
++                }
++            }
++            return m;
++        };
++
++        const isValid = (v) => {
++            if (v === undefined || v === null) return false;
++            const str = String(v).trim().toLowerCase();
++            return str !== '' && !['n/a', 'none', 'null', 'undefined', '-'].includes(str);
++        };
++
++        const meta = resolveMeta(this.meta);
++        const fromMeta = meta.passenger_count ?? meta.passengers ?? meta.pax ?? meta.pax_count ?? meta.num_passengers;
++        if (isValid(fromMeta)) {
++            return String(fromMeta).trim();
++        }
++
++        const payloadMeta = resolveMeta(this.payload?.meta);
++        const fromPayload = payloadMeta.passenger_count ?? payloadMeta.passengers ?? payloadMeta.pax ?? payloadMeta.pax_count;
++        if (isValid(fromPayload)) {
++            return String(fromPayload).trim();
++        }
++
++        let firstEntity = null;
++        try {
++            const entities = this.payload?.hasMany ? this.payload.hasMany('entities').value() : this.payload?.entities;
++            if (entities && entities.length > 0) {
++                firstEntity = entities.objectAt ? entities.objectAt(0) : entities[0];
++            }
++        } catch (e) {}
++
++        if (firstEntity) {
++            const entityMeta = resolveMeta(firstEntity.meta);
++            const fromEntityMeta = entityMeta.passenger_count ?? entityMeta.passengers ?? entityMeta.pax;
++            if (isValid(fromEntityMeta)) {
++                return String(fromEntityMeta).trim();
++            }
++        }
++
++        if (this.notes && typeof this.notes === 'string') {
++            const match = this.notes.match(/PASSENGERS:\s*([^|\r\n]+)/i)
++                || this.notes.match(/PAX:\s*([^|\r\n]+)/i)
++                || this.notes.match(/Passenger\s*Count:\s*([^|\r\n]+)/i);
++            if (match && isValid(match[1])) {
++                return match[1].trim();
++            }
++        }
++
++        return '-';
++    }
++
++    @computed('meta', 'payload.meta', 'notes')
++    get childSeatsCount() {
++        const resolveMeta = (m) => {
++            if (!m) return {};
++            if (typeof m === 'string') {
++                try {
++                    return JSON.parse(m);
++                } catch (e) {
++                    return {};
++                }
++            }
++            return m;
++        };
++
++        const isValid = (v) => {
++            if (v === undefined || v === null) return false;
++            const str = String(v).trim().toLowerCase();
++            return str !== '' && !['n/a', 'none', 'null', 'undefined', '-'].includes(str);
++        };
++
++        const meta = resolveMeta(this.meta);
++        const fromMeta = meta.child_seats ?? meta.seats ?? meta.child_seats_count ?? meta.childSeats ?? meta.child_seat_count ?? meta.booster_seats ?? meta.car_seats;
++        if (isValid(fromMeta)) {
++            return String(fromMeta).trim();
++        }
++
++        const payloadMeta = resolveMeta(this.payload?.meta);
++        const fromPayload = payloadMeta.child_seats ?? payloadMeta.seats ?? payloadMeta.child_seats_count ?? payloadMeta.childSeats ?? payloadMeta.child_seat_count;
++        if (isValid(fromPayload)) {
++            return String(fromPayload).trim();
++        }
++
++        if (this.notes && typeof this.notes === 'string') {
++            const match = this.notes.match(/CHILD\s*SEATS?:\s*([^|\r\n]+)/i)
++                || this.notes.match(/CHILD_SEATS:\s*([^|\r\n]+)/i)
++                || this.notes.match(/SEATS:\s*([^|\r\n]+)/i);
++            if (match && isValid(match[1])) {
++                return match[1].trim();
++            }
++        }
++
++        return '-';
++    }
++
+     @computed('public_id', 'scheduledAtTime') get eventTitle() {
+         return `${this.scheduledAtTime} - ${this.public_id}`;
+     }
