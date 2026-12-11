@@ -48,6 +48,8 @@ export default class LayoutFleetOpsSidebarComponent extends Component {
 
     /* eslint-disable no-unused-vars */
     createMenuPanels() {
+        // Operations order: Dashboard, Dispatch Grid, Ask AI, Booking, Board, Map, Table,
+        // Order Config, Service Rates, then the rest (Orchestrator, Scheduler, Calendar).
         const operationsItems = [
             {
                 priority: 0,
@@ -59,7 +61,18 @@ export default class LayoutFleetOpsSidebarComponent extends Component {
                 visible: this.abilities.can('fleet-ops see order'),
             },
             {
+                // Same as the top-bar "Dispatch Grid" tab: Orders in the grid layout.
                 priority: 1,
+                title: 'Dispatch Grid',
+                icon: 'table-cells',
+                layout: 'grid',
+                renderComponentInPlace: true,
+                component: LayoutViewLinkComponent,
+                permission: 'fleet-ops list order',
+                visible: this.abilities.can('fleet-ops see order'),
+            },
+            {
+                priority: 9,
                 intl: 'menu.orchestrator',
                 title: this.intl.t('menu.orchestrator'),
                 icon: 'circle-nodes',
@@ -68,7 +81,7 @@ export default class LayoutFleetOpsSidebarComponent extends Component {
                 visible: this.abilities.can('fleet-ops see order'),
             },
             {
-                priority: 2,
+                priority: 10,
                 intl: 'menu.scheduler',
                 title: this.intl.t('menu.scheduler'),
                 icon: 'calendar-day',
@@ -77,7 +90,7 @@ export default class LayoutFleetOpsSidebarComponent extends Component {
                 visible: this.abilities.can('fleet-ops see order'),
             },
             {
-                priority: 3,
+                priority: 11,
                 title: 'Calendar',
                 icon: 'calendar',
                 route: 'operations.calendar',
@@ -85,7 +98,21 @@ export default class LayoutFleetOpsSidebarComponent extends Component {
                 visible: this.abilities.can('fleet-ops see order'),
             },
             {
-                priority: 4,
+                // Same drawer as the top-bar "Ask AI" button (orders controller toggleAiDrawer).
+                priority: 2,
+                title: 'Ask AI',
+                icon: 'wand-magic-sparkles',
+                elementId: 'ops-sidebar-ask-ai-button',
+                sidebarKey: 'orders-ask-ai',
+                onClick: this.onClickAskAi,
+                isActive: this.isAskAiOpen,
+                renderComponentInPlace: true,
+                component: LayoutViewLinkComponent,
+                permission: 'fleet-ops list order',
+                visible: this.abilities.can('fleet-ops see order'),
+            },
+            {
+                priority: 3,
                 title: 'Booking',
                 icon: 'calendar-plus',
                 elementId: 'ops-booking-button',
@@ -97,7 +124,7 @@ export default class LayoutFleetOpsSidebarComponent extends Component {
                 visible: this.abilities.can('fleet-ops see order'),
             },
             {
-                priority: 5,
+                priority: 6,
                 title: 'Table',
                 icon: 'table-list',
                 layout: 'table',
@@ -107,7 +134,7 @@ export default class LayoutFleetOpsSidebarComponent extends Component {
                 visible: this.abilities.can('fleet-ops see order'),
             },
             {
-                priority: 6,
+                priority: 5,
                 title: 'Map',
                 icon: 'map',
                 layout: 'map',
@@ -117,7 +144,7 @@ export default class LayoutFleetOpsSidebarComponent extends Component {
                 visible: this.abilities.can('fleet-ops see order'),
             },
             {
-                priority: 7,
+                priority: 4,
                 title: 'Board',
                 icon: 'table-columns',
                 layout: 'kanban',
@@ -127,7 +154,7 @@ export default class LayoutFleetOpsSidebarComponent extends Component {
                 visible: this.abilities.can('fleet-ops see order'),
             },
             {
-                priority: 8,
+                priority: 7,
                 intl: 'menu.order-config',
                 title: this.intl.t('menu.order-config'),
                 icon: 'diagram-project',
@@ -136,7 +163,7 @@ export default class LayoutFleetOpsSidebarComponent extends Component {
                 visible: this.abilities.can('fleet-ops see order-config'),
             },
             {
-                priority: 9,
+                priority: 8,
                 intl: 'menu.service-rates',
                 title: this.intl.t('menu.service-rates'),
                 icon: 'file-invoice-dollar',
@@ -483,6 +510,28 @@ export default class LayoutFleetOpsSidebarComponent extends Component {
      * Sidebar Booking. On the Orders view it toggles that route's drawer (the one with the phone layout
      * and Back-button handling); elsewhere it falls back to this sidebar's own drawer, so other pages stay put.
      */
+    /** Toggle the Ask AI drawer on the Orders screen; from elsewhere, open the Dispatch Grid with it open. */
+    @action onClickAskAi() {
+        const ordersController = getOwner(this).lookup('controller:operations/orders/index');
+        if (typeof ordersController?.toggleAiDrawer !== 'function') {
+            return;
+        }
+        const onOrders = (this.hostRouter.currentRouteName ?? '').startsWith(ORDERS_INDEX_ROUTE);
+        if (onOrders) {
+            ordersController.toggleAiDrawer();
+            return;
+        }
+        return this.hostRouter.transitionTo(ORDERS_INDEX_ROUTE, { queryParams: { layout: 'grid' } }).then(() => {
+            ordersController.isAiDrawerOpen = true;
+        });
+    }
+
+    /** Highlights the sidebar Ask AI item while the drawer is showing (it only renders on the Orders screen). */
+    @action isAskAiOpen() {
+        const onOrders = (this.hostRouter.currentRouteName ?? '').startsWith(ORDERS_INDEX_ROUTE);
+        return onOrders && Boolean(getOwner(this).lookup('controller:operations/orders/index')?.isAiDrawerOpen);
+    }
+
     @action onClickBooking() {
         const ordersController = getOwner(this).lookup('controller:operations/orders/index');
         const onOrders = (this.hostRouter.currentRouteName ?? '').startsWith(ORDERS_INDEX_ROUTE);

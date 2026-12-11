@@ -2,7 +2,7 @@
     <a
         href="javascript:;"
         id={{@menuItem.elementId}}
-        class="next-nav-item fleet-ops-sidebar-layout-link {{if this.isActive 'active'}}"
+        class="next-nav-item fleet-ops-sidebar-layout-link {{if this.active 'active'}}"
         data-sidebar-item={{this.sidebarKey}}
         {{on "click" this.open}}
     >
