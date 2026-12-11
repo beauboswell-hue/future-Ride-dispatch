@@ -91,20 +91,96 @@ export function renderAssistantMarkdown(text) {
     return htmlSafe(out.join(''));
 }
 
+/** Longest text handed to one SpeechSynthesisUtterance. Android Chrome drops long ones. */
+const SPEECH_CHUNK_MAX = 200;
+
 /**
- * A short, speakable summary: the reply's first sentence with Markdown and
- * order ids made pronounceable, capped for brevity.
+ * Markdown to plain, speakable text. Paragraphs, headings and list items each
+ * end up on their own line so they can be spoken as separate chunks.
  */
-export function speechSummary(text) {
-    const plain = String(text ?? '')
-        .replace(/`([^`]+)`/g, '$1')
-        .replace(/\*\*?([^*]+)\*\*?/g, '$1')
-        .replace(/^\s*([-*•]|\d+[.)])\s+/gm, '')
+export function speechPlainText(text) {
+    return String(text ?? '')
+        .replace(/\r\n?/g, '\n')
+        .replace(/```[^\n]*\n?([\s\S]*?)```/g, '$1') // fenced code: keep the contents
+        .replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1') // images
+        .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1') // [label](url)
+        .replace(/<(https?:\/\/[^>]+)>/g, 'link')
+        .replace(/https?:\/\/\S+/g, 'link')
+        .replace(/`+([^`]*)`+/g, '$1')
+        .replace(/^\s{0,3}#{1,6}\s*(.*?)\s*#*\s*$/gm, '$1') // headings
+        .replace(/^\s{0,3}>\s?/gm, '') // blockquotes
+        .replace(/^\s*([-*_])(\s*\1){2,}\s*$/gm, '') // horizontal rules
+        .replace(/^\s*(?:[-*+•]|\d+[.)])\s+/gm, '') // bullet / numbered list markers
+        .replace(/(\*\*|__)(.+?)\1/g, '$2') // bold
+        .replace(/(^|[^\w*])\*(?!\s)([^*\n]+?)\*(?!\w)/g, '$1$2') // *italic*
+        .replace(/(^|[^\w_])_(?!\s)([^_\n]+?)_(?!\w)/g, '$1$2') // _italic_
+        .replace(/~~(.+?)~~/g, '$1')
+        .replace(/[*#`]/g, '') // stray Markdown symbols
         .replace(/\border_([A-Za-z0-9]{4})[A-Za-z0-9]*/g, 'order $1')
-        .replace(/\s+/g, ' ')
-        .trim();
-    const first = plain.match(/^(.+?[.!?])(\s|$)/)?.[1] ?? plain;
-    return first.length > 220 ? `${first.slice(0, 217)}…` : first;
+        .split('\n')
+        .map((line) => line.replace(/\s+/g, ' ').trim())
+        .filter(Boolean)
+        .join('\n');
+}
+
+/** Split one over-long sentence at commas/semicolons, then at word boundaries. */
+function splitLongSentence(sentence, max) {
+    if (sentence.length <= max) return [sentence];
+    const out = [];
+    let current = '';
+    const push = () => {
+        if (current) out.push(current);
+        current = '';
+    };
+    for (const clause of sentence.replace(/([,;:—–])\s+/g, '$1\n').split('\n')) {
+        if (clause.length > max) {
+            push();
+            for (const word of clause.split(' ')) {
+                if (word.length > max) {
+                    push();
+                    for (let i = 0; i < word.length; i += max) out.push(word.slice(i, i + max));
+                } else if (current && current.length + 1 + word.length > max) {
+                    push();
+                    current = word;
+                } else {
+                    current = current ? `${current} ${word}` : word;
+                }
+            }
+            push();
+        } else if (current && current.length + 1 + clause.length > max) {
+            push();
+            current = clause;
+        } else {
+            current = current ? `${current} ${clause}` : clause;
+        }
+    }
+    push();
+    return out;
+}
+
+/**
+ * The whole reply as plain-text chunks of at most `max` characters, split at
+ * paragraph and sentence boundaries, for sequential SpeechSynthesisUtterances.
+ */
+export function speechChunks(text, max = SPEECH_CHUNK_MAX) {
+    const chunks = [];
+    for (const paragraph of speechPlainText(text).split('\n')) {
+        // Break only where end punctuation is followed by whitespace, so $12.50 and 9.5 stay whole.
+        const sentences = paragraph.replace(/([.!?…]+["')\]]*)\s+/g, '$1\n').split('\n');
+        let current = '';
+        for (const sentence of sentences.map((s) => s.trim()).filter(Boolean)) {
+            for (const piece of splitLongSentence(sentence, max)) {
+                if (current && current.length + 1 + piece.length > max) {
+                    chunks.push(current);
+                    current = piece;
+                } else {
+                    current = current ? `${current} ${piece}` : piece;
+                }
+            }
+        }
+        if (current) chunks.push(current);
+    }
+    return chunks;
 }
 
 function readPrefs() {
@@ -170,9 +246,7 @@ export default class AiDispatchDrawerComponent extends Component {
     willDestroy() {
         super.willDestroy(...arguments);
         this.stopListening(true);
-        if (this.canSpeak) {
-            window.speechSynthesis.cancel();
-        }
+        this.stopSpeaking();
     }
 
     // ------------------------------------------------------------ getters
@@ -452,9 +526,7 @@ export default class AiDispatchDrawerComponent extends Component {
         const Impl = this.SpeechRecognitionImpl;
         if (!Impl) return;
 
-        if (this.canSpeak) {
-            window.speechSynthesis.cancel(); // don't transcribe our own voice
-        }
+        this.stopSpeaking(); // don't transcribe our own voice
 
         const recognition = new Impl();
         recognition.continuous = false;
@@ -564,9 +636,7 @@ export default class AiDispatchDrawerComponent extends Component {
     async startRecording() {
         if (!this.canRecord || this.recorder || this.isTranscribing) return;
 
-        if (this.canSpeak) {
-            window.speechSynthesis.cancel(); // don't record our own voice
-        }
+        this.stopSpeaking(); // don't record our own voice
 
         this.voiceMode = 'recorder';
         this.voiceError = null;
@@ -745,27 +815,62 @@ export default class AiDispatchDrawerComponent extends Component {
         if (!this.canSpeak) return;
         this.speakReplies = !this.speakReplies;
         this.savePrefs();
-        window.speechSynthesis.cancel();
+        this.stopSpeaking();
         if (this.speakReplies) {
             // Speaking from inside the tap unlocks audio on iOS for later replies.
             this.speak('Voice replies on.');
         }
     }
 
+    /** Bumped on every new reply or stop, so callbacks from an older queue do nothing. */
+    speechRun = 0;
+
+    /** Stop speaking now and drop any chunks still queued. */
+    stopSpeaking() {
+        this.speechRun++;
+        if (this.canSpeak) {
+            window.speechSynthesis.cancel();
+        }
+    }
+
+    /**
+     * Read the whole reply aloud. The text is spoken as a queue of short
+     * utterances, each started from the previous one's onend: Android Chrome
+     * silently drops long utterances, and desktop Chrome cuts off after ~15 s.
+     */
     speak(text) {
         if (!this.speakReplies || !this.canSpeak) return;
-        const summary = speechSummary(text);
-        if (!summary) return;
+        const chunks = speechChunks(text);
+        this.stopSpeaking();
+        if (!chunks.length) return;
+
         const synth = window.speechSynthesis;
-        synth.cancel();
-        const utterance = new window.SpeechSynthesisUtterance(summary);
-        utterance.lang = 'en-US';
-        utterance.rate = 1.05;
-        const voice = synth.getVoices().find((v) => v.lang === 'en-US' && v.localService) || synth.getVoices().find((v) => v.lang?.startsWith('en'));
-        if (voice) {
-            utterance.voice = voice;
-        }
-        synth.speak(utterance);
+        const run = this.speechRun;
+        const voices = synth.getVoices();
+        const voice = voices.find((v) => v.lang === 'en-US' && v.localService) || voices.find((v) => v.lang?.startsWith('en'));
+
+        const speakChunk = (index) => {
+            if (run !== this.speechRun || !this.speakReplies || index >= chunks.length) return;
+            const utterance = new window.SpeechSynthesisUtterance(chunks[index]);
+            utterance.lang = 'en-US';
+            utterance.rate = 1.05;
+            if (voice) {
+                utterance.voice = voice;
+            }
+            let advanced = false;
+            const next = () => {
+                if (advanced) return;
+                advanced = true;
+                speakChunk(index + 1);
+            };
+            utterance.onend = next;
+            utterance.onerror = (event) => {
+                // cancel() reports 'interrupted'/'canceled': that's a stop, not a skip.
+                if (event?.error !== 'interrupted' && event?.error !== 'canceled') next();
+            };
+            synth.speak(utterance);
+        };
+        speakChunk(0);
     }
 
     // ------------------------------------------------------------ order links
