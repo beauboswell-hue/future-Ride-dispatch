@@ -5570,6 +5570,33 @@ body[data-theme='dark'] .ai-dispatch-drawer,
     flex-shrink: 0;
 }
 
+/* whisper.cpp voice fallback status (Listening / Transcribing) */
+.ai-dispatch-voice-status {
+    display: flex;
+    align-items: center;
+    font-size: 0.72rem;
+    font-weight: 500;
+    padding: 0.35rem 0.75rem;
+    flex-shrink: 0;
+    border-top: 1px solid transparent;
+}
+
+.ai-dispatch-voice-status.is-listening {
+    color: #991b1b;
+    background: #fff1f2;
+    border-top-color: #fecdd3;
+}
+
+.ai-dispatch-voice-status.is-listening svg {
+    animation: ai-dispatch-blink 1.2s ease-in-out infinite;
+}
+
+.ai-dispatch-voice-status.is-transcribing {
+    color: #1e3a8a;
+    background: #eff6ff;
+    border-top-color: #bfdbfe;
+}
+
 .ai-dispatch-action {
     align-self: stretch;
     background: var(--ai-bg);

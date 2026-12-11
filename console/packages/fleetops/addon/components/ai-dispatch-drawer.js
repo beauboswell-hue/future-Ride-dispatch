@@ -10,6 +10,29 @@ const LISTEN_MAX_MS = 15000; // hard stop so iOS never leaves the mic hanging
 const HOLD_THRESHOLD_MS = 350; // press longer than this = push-to-talk (release sends/stops)
 const PREF_KEY = 'fleetops:ask-ai:prefs';
 
+// Self-hosted whisper.cpp fallback (open-source Chromium, Brave, Firefox): used when the
+// browser has no Web Speech API, or its recognizer reports one of these errors. Brave and
+// Chromium expose webkitSpeechRecognition but fail with 'network' (no Google speech key).
+const NATIVE_FALLBACK_ERRORS = new Set(['network', 'service-not-allowed']);
+const RECORD_MAX_MS = 30000;
+const MIN_CLIP_BYTES = 1000;
+const RECORDER_MIME_TYPES = ['audio/webm;codecs=opus', 'audio/ogg;codecs=opus', 'audio/webm', 'audio/ogg', 'audio/mp4'];
+// Module scope so the decision survives closing/reopening the drawer (until a page reload).
+let nativeSpeechBroken = false;
+
+function pickRecorderMimeType() {
+    const MR = typeof window !== 'undefined' ? window.MediaRecorder : null;
+    if (!MR || typeof MR.isTypeSupported !== 'function') return '';
+    return RECORDER_MIME_TYPES.find((type) => MR.isTypeSupported(type)) ?? '';
+}
+
+function extensionForMime(mime = '') {
+    if (mime.includes('ogg')) return 'ogg';
+    if (mime.includes('mp4')) return 'mp4';
+    if (mime.includes('wav')) return 'wav';
+    return 'webm';
+}
+
 const SUGGESTIONS = ['What is unassigned today?', 'Which trips are in progress right now?', 'Show driver status for today', "List tomorrow's unassigned pickups"];
 
 function escapeHtml(value) {
@@ -119,6 +142,8 @@ export default class AiDispatchDrawerComponent extends Component {
 
     // voice
     @tracked isListening = false;
+    @tracked isTranscribing = false;
+    @tracked voiceMode = null; // 'native' (Web Speech API) | 'recorder' (whisper.cpp fallback)
     @tracked voiceError = null;
     @tracked speakReplies = false;
     @tracked autoSend = false;
@@ -127,6 +152,9 @@ export default class AiDispatchDrawerComponent extends Component {
     scrollEl = null;
     inputEl = null;
     recognition = null;
+    recorder = null;
+    recorderAborted = false;
+    fallbackPending = false;
     listenTimer = null;
     pressStartedAt = 0;
     baseDraft = '';
@@ -165,8 +193,41 @@ export default class AiDispatchDrawerComponent extends Component {
         return typeof window !== 'undefined' ? window.SpeechRecognition || window.webkitSpeechRecognition || null : null;
     }
 
+    get canRecord() {
+        return typeof window !== 'undefined' && typeof window.MediaRecorder === 'function' && typeof navigator?.mediaDevices?.getUserMedia === 'function';
+    }
+
+    get useNativeSpeech() {
+        return Boolean(this.SpeechRecognitionImpl) && !nativeSpeechBroken;
+    }
+
     get canListen() {
-        return Boolean(this.SpeechRecognitionImpl);
+        return Boolean(this.SpeechRecognitionImpl) || this.canRecord;
+    }
+
+    get isRecording() {
+        return this.isListening && this.voiceMode === 'recorder';
+    }
+
+    // Status line for the whisper fallback only; the native path keeps its original UI.
+    get voiceStatus() {
+        if (this.isTranscribing) return 'Transcribing…';
+        if (this.isRecording) return 'Listening… tap the mic to stop.';
+        return null;
+    }
+
+    get inputPlaceholder() {
+        if (this.isTranscribing) return 'Transcribing…';
+        return this.isListening ? 'Listening…' : 'Ask, book a trip, assign a driver…';
+    }
+
+    get inputDisabled() {
+        return this.isLoading || this.isTranscribing;
+    }
+
+    get micTitle() {
+        if (this.isTranscribing) return 'Transcribing…';
+        return this.isListening ? 'Stop listening' : 'Tap to talk, or hold and release';
     }
 
     get canSpeak() {
@@ -351,7 +412,7 @@ export default class AiDispatchDrawerComponent extends Component {
 
     @action
     onMicPointerDown(event) {
-        if (!this.canListen || this.isLoading) return;
+        if (!this.canListen || this.isLoading || this.isTranscribing) return;
         event.preventDefault(); // keep focus/keyboard from jumping on mobile
         this.pressStartedAt = Date.now();
         if (this.isListening) {
@@ -374,11 +435,20 @@ export default class AiDispatchDrawerComponent extends Component {
     onMicKeydown(event) {
         if (event.key === 'Enter' || event.key === ' ') {
             event.preventDefault();
+            if (this.isTranscribing) return;
             this.isListening ? this.stopListening() : this.startListening();
         }
     }
 
     startListening() {
+        if (this.useNativeSpeech) {
+            this.startNativeListening();
+        } else if (this.canRecord) {
+            this.startRecording();
+        }
+    }
+
+    startNativeListening() {
         const Impl = this.SpeechRecognitionImpl;
         if (!Impl) return;
 
@@ -395,6 +465,8 @@ export default class AiDispatchDrawerComponent extends Component {
         this.baseDraft = this.draft.trim();
         this.finalTranscript = '';
         this.voiceError = null;
+        this.fallbackPending = false;
+        this.voiceMode = 'native';
 
         recognition.onresult = (event) => {
             let interim = '';
@@ -412,6 +484,12 @@ export default class AiDispatchDrawerComponent extends Component {
 
         recognition.onerror = (event) => {
             const code = event?.error;
+            if (NATIVE_FALLBACK_ERRORS.has(code) && this.canRecord) {
+                // No usable speech service in this browser: switch to whisper.cpp (in onend).
+                nativeSpeechBroken = true;
+                this.fallbackPending = true;
+                return;
+            }
             if (code === 'not-allowed' || code === 'service-not-allowed') {
                 this.voiceError = 'Microphone access is blocked. Allow it in your browser settings.';
             } else if (code === 'audio-capture') {
@@ -426,6 +504,11 @@ export default class AiDispatchDrawerComponent extends Component {
         recognition.onend = () => {
             const heardSomething = this.finalTranscript.trim().length > 0;
             this.cleanupRecognition();
+            if (this.fallbackPending) {
+                this.fallbackPending = false;
+                this.startRecording();
+                return;
+            }
             if (heardSomething && this.autoSend && this.draft.trim()) {
                 this.send();
             } else if (window.matchMedia?.('(pointer: fine)').matches) {
@@ -445,6 +528,10 @@ export default class AiDispatchDrawerComponent extends Component {
     }
 
     stopListening(abort = false) {
+        if (this.voiceMode === 'recorder') {
+            this.stopRecording(abort);
+            return;
+        }
         const recognition = this.recognition;
         if (!recognition) return;
         try {
@@ -467,6 +554,182 @@ export default class AiDispatchDrawerComponent extends Component {
         }
         this.recognition = null;
         this.isListening = false;
+        if (this.voiceMode === 'native') {
+            this.voiceMode = null;
+        }
+    }
+
+    // ------------------------------------------------------------ whisper.cpp fallback
+
+    async startRecording() {
+        if (!this.canRecord || this.recorder || this.isTranscribing) return;
+
+        if (this.canSpeak) {
+            window.speechSynthesis.cancel(); // don't record our own voice
+        }
+
+        this.voiceMode = 'recorder';
+        this.voiceError = null;
+        this.baseDraft = this.draft.trim();
+        this.recorderAborted = false;
+        this.isListening = true; // show "Listening" while the permission prompt is up
+
+        let stream;
+        try {
+            stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        } catch (error) {
+            this.isListening = false;
+            this.voiceMode = null;
+            const name = error?.name;
+            if (name === 'NotAllowedError' || name === 'SecurityError') {
+                this.voiceError = 'Microphone access is blocked. Allow it in your browser settings.';
+            } else if (name === 'NotFoundError' || name === 'OverconstrainedError') {
+                this.voiceError = 'No microphone was found.';
+            } else {
+                this.voiceError = 'Voice input could not start. Try again.';
+            }
+            return;
+        }
+
+        const stopTracks = () => stream.getTracks().forEach((track) => track.stop());
+
+        // Cancelled (tap again / drawer closed / message sent) while the prompt was open.
+        if (!this.isListening || this.isDestroying || this.isDestroyed) {
+            stopTracks();
+            if (!this.isDestroying && !this.isDestroyed) this.voiceMode = null;
+            return;
+        }
+
+        const mimeType = pickRecorderMimeType();
+        let recorder;
+        try {
+            recorder = mimeType ? new window.MediaRecorder(stream, { mimeType }) : new window.MediaRecorder(stream);
+        } catch {
+            stopTracks();
+            this.isListening = false;
+            this.voiceMode = null;
+            this.voiceError = 'Voice input could not start. Try again.';
+            return;
+        }
+
+        const chunks = [];
+        recorder.ondataavailable = (event) => {
+            if (event.data && event.data.size > 0) chunks.push(event.data);
+        };
+        recorder.onstop = () => {
+            stopTracks();
+            clearTimeout(this.listenTimer);
+            this.listenTimer = null;
+            const discard = this.recorderAborted || this.isDestroying || this.isDestroyed;
+            this.recorder = null;
+            this.recorderAborted = false;
+            if (this.isDestroying || this.isDestroyed) return;
+            this.isListening = false;
+            if (discard) {
+                this.voiceMode = null;
+                return;
+            }
+            const type = recorder.mimeType || mimeType || 'audio/webm';
+            this.transcribeClip(new Blob(chunks, { type }));
+        };
+        recorder.onerror = () => {
+            this.recorderAborted = true;
+            if (!this.isDestroying && !this.isDestroyed) {
+                this.voiceError = 'Recording stopped unexpectedly.';
+            }
+        };
+
+        try {
+            recorder.start();
+        } catch {
+            stopTracks();
+            this.isListening = false;
+            this.voiceMode = null;
+            this.voiceError = 'Voice input could not start. Try again.';
+            return;
+        }
+        this.recorder = recorder;
+        this.listenTimer = setTimeout(() => this.stopListening(), RECORD_MAX_MS);
+    }
+
+    stopRecording(abort = false) {
+        const recorder = this.recorder;
+        if (!recorder) {
+            // Still waiting on the permission prompt: startRecording() sees this and bails.
+            if (this.isListening) {
+                this.isListening = false;
+                if (!this.isTranscribing) this.voiceMode = null;
+            }
+            return;
+        }
+        this.recorderAborted = abort;
+        try {
+            if (recorder.state !== 'inactive') {
+                recorder.stop(); // fires onstop → transcribeClip()
+                return;
+            }
+        } catch {
+            // fall through to manual cleanup
+        }
+        recorder.onstop?.();
+    }
+
+    async transcribeClip(blob) {
+        if (!blob || blob.size < MIN_CLIP_BYTES) {
+            this.voiceMode = null;
+            this.voiceError = "Didn't catch that. Try again.";
+            return;
+        }
+
+        this.isTranscribing = true;
+        try {
+            const body = new FormData();
+            body.append('audio', blob, `voice.${extensionForMime(blob.type)}`);
+
+            // fetch.request() forces a JSON Content-Type; multipart needs the browser to set it.
+            const headers = this.fetch.getHeaders();
+            delete headers['Content-Type'];
+            headers.Accept = 'application/json';
+
+            const response = await fetch(`${this.fetch.host}/api/v1/ai/transcribe`, {
+                method: 'POST',
+                mode: 'cors',
+                credentials: this.fetch.credentials ?? 'include',
+                headers,
+                body,
+            });
+            const json = await response.json().catch(() => ({}));
+            if (this.isDestroying || this.isDestroyed) return;
+
+            if (!response.ok) {
+                const message = json?.error || (Array.isArray(json?.errors) ? json.errors[0] : null);
+                this.voiceError = response.status === 429 ? 'Too many voice requests. Wait a moment and try again.' : message || 'Could not transcribe that recording.';
+                return;
+            }
+
+            const text = String(json?.text ?? '').trim();
+            if (!text) {
+                this.voiceError = "Didn't catch any speech. Try again.";
+                return;
+            }
+
+            this.draft = [this.baseDraft, text].filter(Boolean).join(' ');
+            this.isTranscribing = false;
+            if (this.autoSend && this.draft.trim()) {
+                this.send();
+            } else {
+                this.inputEl?.focus();
+            }
+        } catch {
+            if (!this.isDestroying && !this.isDestroyed) {
+                this.voiceError = 'Voice transcription failed. Check your connection and try again.';
+            }
+        } finally {
+            if (!this.isDestroying && !this.isDestroyed) {
+                this.isTranscribing = false;
+                this.voiceMode = null;
+            }
+        }
     }
 
     @action

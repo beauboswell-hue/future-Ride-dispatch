@@ -134,6 +134,21 @@ services:
       - cache
       - queue
 
+  # Self-hosted speech-to-text (whisper.cpp, base.en q5_1) for the Ask AI voice
+  # fallback. Internal only: no ports are published; the API calls http://whisper:8080.
+  whisper:
+    restart: unless-stopped
+    build:
+      context: ./docker/whisper
+    image: futurelimo/whisper-cpp:base.en-q5_1
+    expose:
+      - "8080"
+    environment:
+      WHISPER_THREADS: "3"
+    mem_limit: 512m
+    tmpfs:
+      - /tmp:size=64m,uid=999,gid=999
+
   httpd:
     restart: unless-stopped
     build:

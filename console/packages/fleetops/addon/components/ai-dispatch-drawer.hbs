@@ -168,6 +168,11 @@
     {{#if this.voiceError}}
         <div class="ai-dispatch-voice-error" role="alert"><FaIcon @icon="microphone-slash" class="mr-1.5" />{{this.voiceError}}</div>
     {{/if}}
+    {{#if this.voiceStatus}}
+        <div class="ai-dispatch-voice-status {{if this.isTranscribing 'is-transcribing' 'is-listening'}}" role="status" aria-live="polite">
+            <FaIcon @icon={{if this.isTranscribing "spinner" "microphone"}} @spin={{this.isTranscribing}} class="mr-1.5" />{{this.voiceStatus}}
+        </div>
+    {{/if}}
     <form class="ai-dispatch-drawer__composer {{if this.isListening 'is-listening'}}" {{on "submit" this.preventAndSend}}>
         {{#if this.canListen}}
             <div class="ai-dispatch-mic-group">
@@ -176,10 +181,10 @@
                 <button
                     type="button"
                     class="ai-dispatch-mic {{if this.isListening 'is-listening'}}"
-                    title={{if this.isListening "Stop listening" "Tap to talk, or hold and release"}}
+                    title={{this.micTitle}}
                     aria-label={{if this.isListening "Stop voice input" "Start voice input"}}
                     aria-pressed={{if this.isListening "true" "false"}}
-                    disabled={{this.isLoading}}
+                    disabled={{this.inputDisabled}}
                     {{on "pointerdown" this.onMicPointerDown}}
                     {{on "pointerup" this.onMicPointerUp}}
                     {{on "pointerleave" this.onMicPointerUp}}
@@ -200,10 +205,10 @@
         <textarea
             class="ai-dispatch-input"
             rows="2"
-            placeholder={{if this.isListening "Listening…" "Ask, book a trip, assign a driver…"}}
+            placeholder={{this.inputPlaceholder}}
             aria-label="Message the dispatch assistant"
             value={{this.draft}}
-            disabled={{this.isLoading}}
+            disabled={{this.inputDisabled}}
             {{did-insert this.registerInput}}
             {{on "input" this.updateDraft}}
             {{on "keydown" this.onInputKeydown}}

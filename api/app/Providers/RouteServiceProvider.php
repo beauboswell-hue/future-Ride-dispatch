@@ -81,6 +81,12 @@ class RouteServiceProvider extends ServiceProvider
                     [\App\Http\Controllers\AiDispatchController::class, 'confirm']
                 )->middleware(['fleetbase.protected', 'throttle:20,1']);
 
+                // Ask AI voice fallback: self-hosted whisper.cpp speech-to-text (multipart `audio`).
+                Route::post(
+                    'api/v1/ai/transcribe',
+                    [\App\Http\Controllers\AiTranscribeController::class, 'transcribe']
+                )->middleware(['fleetbase.protected', 'throttle:20,1']);
+
                 // Dispatch Grid right-click menu, Phase 2 (Email, App Dispatch, Settle Payment, Fax).
                 Route::prefix('int/v1/dispatch-grid')
                     ->middleware(['api', 'fleetbase.protected'])
