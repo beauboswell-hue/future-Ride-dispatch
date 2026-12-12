@@ -42,6 +42,10 @@
                 {{/if}}
             </div>
 
+            {{#if this.anchorNote}}
+                <p id="ride-series-anchor-note" class="text-amber-700 dark:text-amber-300"><FaIcon @icon="calendar-alt" class="mr-1" />{{this.anchorNote}}</p>
+            {{/if}}
+
             <p class="text-gray-500 dark:text-gray-400">One summary text goes to the dispatch team instead of one per ride. Passengers are not texted.</p>
         </div>
     </div>

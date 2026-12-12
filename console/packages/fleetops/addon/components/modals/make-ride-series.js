@@ -16,6 +16,7 @@ export default class ModalsMakeRideSeriesComponent extends Component {
     durations = SERIES_DURATIONS;
 
     @tracked preview = null;
+    @tracked anchorNote = null;
     @tracked error = null;
     @tracked isPreviewing = false;
 
@@ -35,8 +36,11 @@ export default class ModalsMakeRideSeriesComponent extends Component {
     }
 
     get minUntilDate() {
-        const at = this.options.order?.scheduled_at ? new Date(this.options.order.scheduled_at) : new Date();
-        at.setDate(at.getDate() + 1);
+        // A past ride's series starts at its next upcoming occurrence, so never offer dates before today.
+        const seed = this.options.order?.scheduled_at ? new Date(this.options.order.scheduled_at) : null;
+        const now = new Date();
+        const at = seed && seed.getTime() > now.getTime() ? seed : now;
+        if (at === seed) at.setDate(at.getDate() + 1);
         return `${at.getFullYear()}-${String(at.getMonth() + 1).padStart(2, '0')}-${String(at.getDate()).padStart(2, '0')}`;
     }
 
@@ -62,6 +66,7 @@ export default class ModalsMakeRideSeriesComponent extends Component {
 
         if (this.isUntil && !this.options.untilDate) {
             this.preview = null;
+            this.anchorNote = null;
             this.error = 'Pick the last date for the series.';
             return;
         }
@@ -74,11 +79,13 @@ export default class ModalsMakeRideSeriesComponent extends Component {
             const result = await this.fetch.post(`orders/${this.options.orderKey}/make-series`, body);
             if (seq !== this.requestSeq || this.isDestroying || this.isDestroyed) return;
             this.preview = result?.preview || null;
+            this.anchorNote = result?.anchored ? result.anchor_note || null : null;
             set(this.options, 'acceptButtonText', result?.count ? `Create ${result.count} ${result.count === 1 ? 'ride' : 'rides'}` : 'Create rides');
             set(this.options, 'acceptButtonDisabled', !result?.count);
         } catch (error) {
             if (seq !== this.requestSeq || this.isDestroying || this.isDestroyed) return;
             this.preview = null;
+            this.anchorNote = null;
             this.error = error?.message || error?.errors?.[0] || 'Could not preview this series.';
         } finally {
             if (seq === this.requestSeq && !this.isDestroying && !this.isDestroyed) {

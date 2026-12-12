@@ -59,7 +59,17 @@ class RideSeriesController extends Controller
             $plan = $service->plan($order, $frequency, $validated['duration'], $validated['until_date'] ?? null);
 
             return $plan['ok']
-                ? response()->json(['status' => 'preview', 'count' => $plan['count'], 'preview' => $plan['preview'], 'first' => $plan['first'], 'last' => $plan['last']])
+                ? response()->json([
+                    'status'      => 'preview',
+                    'count'       => $plan['count'],
+                    'preview'     => $plan['preview'],
+                    'first'       => $plan['first'],
+                    'last'        => $plan['last'],
+                    // A past seed ride is anchored to its next upcoming weekday/time; the modal says so.
+                    'anchored'    => $plan['anchored'],
+                    'seed_date'   => $plan['seed_date'],
+                    'anchor_note' => $plan['anchor_note'],
+                ])
                 : $this->invalid($plan['errors']);
         }
 

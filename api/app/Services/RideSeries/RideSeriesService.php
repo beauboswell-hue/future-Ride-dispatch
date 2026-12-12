@@ -99,7 +99,13 @@ class RideSeriesService
             return ['ok' => false, 'errors' => $errors];
         }
 
-        $start = Carbon::parse($source->scheduled_at)->setTimezone($this->timezone);
+        // A seed ride in the past keeps its local time of day and weekday (day of month for monthly),
+        // but the series is anchored to the next such occurrence after now, not counted from the old date.
+        $seed      = Carbon::parse($source->scheduled_at)->setTimezone($this->timezone);
+        $notBefore = Carbon::now($this->timezone)->addMinutes(15);
+        $anchored  = $seed->lte($notBefore);
+        $start     = $anchored ? $this->nextOccurrenceAfter($seed, $frequency, $notBefore) : $seed;
+        $firstK    = $anchored ? 0 : 1; // an anchored start is itself the first new ride
 
         if ($duration === 'until_date') {
             try {
@@ -108,19 +114,20 @@ class RideSeriesService
                 return ['ok' => false, 'errors' => ['Pick an end date (YYYY-MM-DD) for "Until".']];
             }
             if ($end->lte($start)) {
-                return ['ok' => false, 'errors' => ['The end date must be after this ride\'s pickup date.']];
+                return ['ok' => false, 'errors' => [$anchored
+                    ? 'The end date must be on or after ' . $start->format('M j, Y') . ', when the series would start.'
+                    : 'The end date must be after this ride\'s pickup date.']];
             }
             if ($end->gt($start->copy()->addMonthsNoOverflow(12)->endOfDay())) {
-                return ['ok' => false, 'errors' => ['A series can run for at most 12 months from this ride.']];
+                return ['ok' => false, 'errors' => [$anchored ? 'A series can run for at most 12 months from ' . $start->format('M j, Y') . '.' : 'A series can run for at most 12 months from this ride.']];
             }
         } else {
             $end = $start->copy()->addMonthsNoOverflow(self::DURATIONS[$duration])->endOfDay();
         }
 
-        $notBefore = Carbon::now($this->timezone)->addMinutes(15);
-        $dates     = [];
-        for ($k = 1; $k <= 400; $k++) {
-            $at = $this->occurrence($start, $frequency, $k);
+        $dates = [];
+        for ($k = $firstK; $k <= 400; $k++) {
+            $at = $this->occurrence($start, $frequency, $k, $seed->day);
             if ($at->gt($end)) {
                 break;
             }
@@ -143,19 +150,74 @@ class RideSeriesService
             'preview' => $this->previewText($start, $frequency, $dates),
             'first'   => $dates[0]->toDateString(),
             'last'    => end($dates)->toDateString(),
+            'anchored'    => $anchored,
+            'seed_date'   => $seed->toDateString(),
+            'anchor_note' => $anchored
+                ? 'This ride (' . $seed->format('D M j, Y') . ') is in the past, so the series starts '
+                    . ($frequency === 'daily' ? 'at the next ' . $start->format('g:i A') . ' pickup' : 'on the next ' . $this->cadenceDay($start, $frequency) . ' at ' . $start->format('g:i A'))
+                    . ' (' . $start->format('D M j') . ').'
+                : null,
         ];
     }
 
-    /** The k-th repeat of $start, counted from $start (not chained), in the company timezone, same wall-clock time. */
-    protected function occurrence(Carbon $start, string $frequency, int $k): Carbon
+    /**
+     * The k-th repeat of $start, counted from $start (not chained), in the company timezone, same wall-clock time.
+     * Monthly repeats keep $dayOfMonth (clamped to short months), so an anchor clamped to Feb 28 still returns to the 31st.
+     */
+    protected function occurrence(Carbon $start, string $frequency, int $k, ?int $dayOfMonth = null): Carbon
     {
         $at = $start->copy();
 
         return match ($frequency) {
             'daily'    => $at->addDays($k),
             'biweekly' => $at->addWeeks(2 * $k),
-            'monthly'  => $at->addMonthsNoOverflow($k),
+            'monthly'  => $this->onDayOfMonth($at->startOfMonth()->addMonthsNoOverflow($k), $dayOfMonth ?? $start->day, $start),
             default    => $at->addWeeks($k),
+        };
+    }
+
+    /**
+     * First time after $after with the seed's local time of day and, for weekly/biweekly, its weekday
+     * (monthly: its day of month; daily: any day).
+     */
+    protected function nextOccurrenceAfter(Carbon $seed, string $frequency, Carbon $after): Carbon
+    {
+        $after = $after->copy()->setTimezone($this->timezone);
+
+        if ($frequency === 'monthly') {
+            for ($i = 0; $i <= 2; $i++) {
+                $at = $this->onDayOfMonth($after->copy()->startOfMonth()->addMonthsNoOverflow($i), $seed->day, $seed);
+                if ($at->gt($after)) {
+                    return $at;
+                }
+            }
+        }
+
+        $at = $after->copy()->setTime($seed->hour, $seed->minute, $seed->second);
+        if ($frequency !== 'daily') {
+            $at->addDays(($seed->dayOfWeek - $at->dayOfWeek + 7) % 7)->setTime($seed->hour, $seed->minute, $seed->second);
+        }
+        while ($at->lte($after)) {
+            $at->addDays($frequency === 'daily' ? 1 : 7)->setTime($seed->hour, $seed->minute, $seed->second);
+        }
+
+        return $at;
+    }
+
+    /** $month's $day (clamped to the month's length) at $time's wall-clock time. */
+    protected function onDayOfMonth(Carbon $month, int $day, Carbon $time): Carbon
+    {
+        return $month->copy()
+            ->setDate($month->year, $month->month, min($day, $month->daysInMonth))
+            ->setTime($time->hour, $time->minute, $time->second);
+    }
+
+    /** "Sunday", or "17th of the month" for monthly. */
+    protected function cadenceDay(Carbon $at, string $frequency): string
+    {
+        return match ($frequency) {
+            'monthly' => $at->format('jS') . ' of the month',
+            default   => $at->format('l'),
         };
     }
 
