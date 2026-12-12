@@ -364,7 +364,7 @@ export default class DispatchGridContextMenuComponent extends Component {
     get headerTitle() {
         const row = this.row;
         if (!row) return '';
-        return cleanText(row.passenger?.name) || this.order?.tracking || this.order?.public_id || 'Order';
+        return cleanText(row.passenger?.name) || this.order?.tracking || this.order?.public_id || 'Ride';
     }
 
     get headerSubtitle() {

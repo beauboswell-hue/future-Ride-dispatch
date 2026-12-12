@@ -5,8 +5,8 @@ common:
     proof-of-delivery: Proof of Delivery
     ad-hoc: As-Hoc
     bulk-dispatch: Bulk Dispatch
-    dispatch-orders: Dispatch Orders
-    dispatch-order: Dispatch Order
+    dispatch-orders: Dispatch Rides
+    dispatch-order: Dispatch Ride
     assign-driver: Assign Driver
     assign-drivers: Assign Drivers
     no-driver-assigned: No driver assigned
@@ -18,7 +18,7 @@ common:
     internal-id: Internal ID
     type: Type
     address: Address
-    create-order: Create Order
+    create-order: Create Ride
     coordinates: Coordinates
     city: City
     country: Country
@@ -61,10 +61,10 @@ common:
 menu:
     operations: Operations
     dashboard: Dashboard
-    orders: Orders
+    orders: Rides
     service-rates: Service Rates
     scheduler: Scheduler
-    order-config: Order Config
+    order-config: Ride Config
     resources: Resources
     drivers: Drivers
     vehicles: Vehicles
@@ -95,7 +95,7 @@ menu:
     routing: Routing
     map: Map
     custom-fields: Custom Fields
-    order-board: Order Board
+    order-board: Ride Board
     avatars: Avatars
     scheduling: Scheduling
     maintenances: Maintenances
@@ -151,14 +151,14 @@ resource:
     maintenances: Maintenances
     maintenance-schedule: Maintenance Schedule
     maintenance-schedules: Maintenance Schedules
-    order-config: Order Config
-    order-configs: Order Configs
-    order: Order
-    orders: Orders
+    order-config: Ride Config
+    order-configs: Ride Configs
+    order: Ride
+    orders: Rides
     part: Part
     parts: Parts
-    payload: Payload
-    payloads: Payloads
+    payload: Trip
+    payloads: Trips
     place: Place
     places: Places
     purchase-rate: Purchase Rate
@@ -258,7 +258,7 @@ column:
     dropoff: Dropoff
     facilitator: Facilitator
     items: Items
-    payload: Payload
+    payload: Trip
     pickup: Pickup
     scheduled-at: Scheduled At
     tracking: Tracking
@@ -323,8 +323,8 @@ map:
         edit-boundaries: >-
             Edit Boundaries: {resource}
     toolbar:
-        create: Create Order
-        view-order: View Orders
+        create: Create Ride
+        view-order: View Rides
         view-service-area: View Service Areas
         visibility: Visibility Controls
         scope: Scope
@@ -333,14 +333,14 @@ activity:
     form:
         code: Code
         code-help-text: Enter a unique identifier specific to this activity.
-        completes-order: Completes Order
+        completes-order: Completes Ride
         details: Details
         details-help-text: "Provide a detailed description of the activity for the end-user's understanding."
         key: Key
         key-help-text: '"Enter a key used for programmatic decision-making. This key can represent one or several activities with the same identifier. Note: This key is not required to be unique."'
         pod-method-placeholder: Select Proof of Delivery Method
         require-pod: Requires Proof of Delivery
-        require-pod-help-text: This activity requires a proof to be created before it can be applied to the order.
+        require-pod-help-text: This activity requires a proof to be created before it can be applied to the ride.
         select-pod-method: Proof of Delivery Method
         status: Status
         status-help-text: Specify the status displayed to the end-user when this activity is triggered.
@@ -386,10 +386,10 @@ activity:
             select-event-to-add: Select event to add...
             events:
                 order:
-                    dispatched: Triggers when an order is successfully dispatched.
-                    failed: Triggers when an order fails due to an error or exception.
-                    canceled: Triggers when an order is canceled by a user, driver, or system process.
-                    completed: Triggers when an order is completed by a driver, or system process.
+                    dispatched: Triggers when a ride is successfully dispatched.
+                    failed: Triggers when a ride fails due to an error or exception.
+                    canceled: Triggers when a ride is canceled by a user, driver, or system process.
+                    completed: Triggers when a ride is completed by a driver, or system process.
 
 contact:
     fields:
@@ -438,7 +438,7 @@ driver:
         license-expiry: License Expiry
         no-vehicle-assigned: No Vehicle Assigned
     actions:
-        assign-order: Assign Order to Driver
+        assign-order: Assign Ride to Driver
         assign-vehicle: Assign Vehicle to Driver
         locate-driver: Locate Driver on Map
 
@@ -561,49 +561,49 @@ issue:
 order:
     fields:
         ad-hoc: Ad-Hoc
-        ad-hoc-help-text: Toggling Ad-Hoc will enable the order to intelligently ping drivers within the order pickup vicinity about the order allowing the first available driver to accept the order. This is an alternative to manually assigning the driver for real-time orders.
+        ad-hoc-help-text: Toggling Ad-Hoc will enable the ride to intelligently ping drivers within the ride pickup vicinity about the ride allowing the first available driver to accept the ride. This is an alternative to manually assigning the driver for real-time rides.
         add-entity: Add Entity
         add-item-button: Add Item
-        add-item-order: Add Item to Order
+        add-item-order: Add Item to Ride
         add-waypoint: Add Waypoint
-        add-waypoint-help-text: 'Use the `Add Waypoint` button to add more stops for this order. The Fleetbase routing engine will automatically optimize the route as each stop is added or removed.'
+        add-waypoint-help-text: 'Use the `Add Waypoint` button to add more stops for this ride. The Fleetbase routing engine will automatically optimize the route as each stop is added or removed.'
         adhoc-ping: Adhoc Ping Distance
-        adhoc-ping-help-text: This setting determines the adhoc distance to ping for this order, if unset it will fallback to the default setting.
+        adhoc-ping-help-text: This setting determines the adhoc distance to ping for this ride, if unset it will fallback to the default setting.
         adhoc-ping-message: Distance must be in meters
         apply-service-rate: Apply service rate
         assign-driver: Assign Driver
-        assign-driver-help-text: Assign the driver this order will be dispatched to.
+        assign-driver-help-text: Assign the driver this ride will be dispatched to.
         assign-driver-placeholder: Select Driver
         assign-vehicle: Assign Vehicle
-        assign-vehicle-help-text: Assign the vehicle this order will be performed with.
+        assign-vehicle-help-text: Assign the vehicle this ride will be performed with.
         assign-vehicle-placeholder: Select Vehicle
         breakdown: Breakdown
         customer: Customer
-        customer-help-text: "Optionally assign the customer of this order. If it's a new customer, use the 'New Customer' button above."
+        customer-help-text: "Optionally assign the customer of this ride. If it's a new customer, use the 'New Customer' button above."
         customer-placeholder: Select Customer
         dispatch: Dispatch
-        dispatch-help-text: Toggling dispatch will dispatch this order immediatley following creation.
+        dispatch-help-text: Toggling dispatch will dispatch this ride immediatley following creation.
         documents-panel-title: 'Documents & Files'
         dropoff: Dropoff
         edit-address: Edit Address
         edit-item: Edit Item
         facilitator: Facilitator
-        facilitator-help-text: Optionally assign a facilitator for this order, a facilitator can be a 3rd party subcontractor or service that will facilitate the transport of this order.
+        facilitator-help-text: Optionally assign a facilitator for this ride, a facilitator can be a 3rd party subcontractor or service that will facilitate the transport of this ride.
         facilitator-placeholder: Select Facilitator
-        info-text: Select a real time service quote to apply to this order. Once a quote is applied to the order, it will become a purchased rate. Transactions will be tracked within the Fleetbase ledger.
+        info-text: Select a real time service quote to apply to this ride. Once a quote is applied to the ride, it will become a purchased rate. Transactions will be tracked within the Fleetbase ledger.
         internal-id: Internal ID
-        internal-id-help-text: Use this field to optionally set a custom identifier or internal identifier for the order.
+        internal-id-help-text: Use this field to optionally set a custom identifier or internal identifier for the ride.
         invalid-coordinates: 'Invalid coordinates!'
         items-drop: Items drop at
         loading-message: Loading service quotes...
-        notes-placeholder: Enter order notes here....
+        notes-placeholder: Enter ride notes here....
         notes-title: Notes
         optimize-route: Optimize Route
         optimize-route-help-text: Fleetbase will automatically optimize the route.
-        order-type: Order Type
-        order-type-help-text: Selecting the order type will tell fleetbase what order configurations to use.
-        order-type-placeholder: Select Order Type
-        payload-entities: Payload / Entities
+        order-type: Ride Type
+        order-type-help-text: Selecting the ride type will tell fleetbase what ride configurations to use.
+        order-type-placeholder: Select Ride Type
+        payload-entities: Trip / Entities
         pickup: Pickup
         proof-delivery: Proof of Delivery
         proof-delivery-help-text: Select the type of proof of delivery to require. This can either be QR code scan or Signature method.
@@ -616,7 +616,7 @@ order:
         route-error: Route optimization failed, check route entry and try again.
         route-label: "Multiple Dropoff's"
         schedule: Schedule
-        schedule-help-text: The date and time the order will be dispatched. If no driver is assigned at time of dispatch, the dispatch will fail. If the order is Ad-Hoc the order will be pinged to drivers in vicinity of pickup.
+        schedule-help-text: The date and time the ride will be dispatched. If no driver is assigned at time of dispatch, the dispatch will fail. If the ride is Ad-Hoc the ride will be pinged to drivers in vicinity of pickup.
         select-destination: Select Destination
         select-dropoff: Select Dropoff
         select-pickup: Select Pickup
@@ -624,7 +624,7 @@ order:
         select-waypoint: Select Waypoint
         service: Service
         select-service-rate: Select Service Rate
-        service-help-text: Select a defined service rate to generate real time service quotations to apply to this order.
+        service-help-text: Select a defined service rate to generate real time service quotations to apply to this ride.
         service-quotes-help-text: Select which service rate to fetch quotes for.
         service-type: Service Type
         service-type-placeholder: Select service Type
@@ -638,47 +638,47 @@ order:
         driver-assigned: Driver Assigned
         no-driver-assigned: No Driver Assigned
         get-label: Get Label
-        order-notes-updated: Order notes updated.
-        payload: Payload
+        order-notes-updated: Ride notes updated.
+        payload: Trip
         proof-of-delivery: Proof of Delivery
         purchase-rate-panel-title: Purchase Rate
         route-panel-title: Route
-        save-order-note: Save Order Note
+        save-order-note: Save Ride Note
         tracking: Tracking
         tracking-number: Tracking Number
         vehicle-assigned: Vehicle Assigned
         view-activity: View Activity
-        no-order-activity: No order activity
+        no-order-activity: No ride activity
         waypoint-actions: Waypoint Actions
         documents-files: Documents & Files
-        order-metadata: Order Metadata
-        order-label: Order Label
+        order-metadata: Ride Metadata
+        order-label: Ride Label
         waypoint-label: Waypoint Label
         current-eta: Current ETA
         ect: ECT
         current-destination: Current Destination
         no-service-quotes: No service quotes.
-        input-order-routes: Input order route to view service quotes.
-        service-quote-info: Select a real time service quote to apply to this order. Once a quote is applied to the order, it will become a purchased rate. Transactions will be tracked within the Fleetbase ledger.
+        input-order-routes: Input ride route to view service quotes.
+        service-quote-info: Select a real time service quote to apply to this ride. Once a quote is applied to the ride, it will become a purchased rate. Transactions will be tracked within the Fleetbase ledger.
     prompts:
         update-details-success: '{orderId} details has been updated.'
         route-error: Route optimization failed, check route entry and try again.
         route-update-success: '{orderId} route details updated.'
-        unassign-driver-title: Are you sure you wish to unassing the driver ({driverName}) from this order?
-        unassign-driver-body: Once the driver is unassigned, the driver will no longer have access to this orders details.
-        unassign-driver-success: Driver has been unassigned from this order.
-        no-driver-assigned-error: No driver assigned to this order.
-        failed-to-load-order-label: Failed to load order label.
+        unassign-driver-title: Are you sure you wish to unassing the driver ({driverName}) from this ride?
+        unassign-driver-body: Once the driver is unassigned, the driver will no longer have access to this rides details.
+        unassign-driver-success: Driver has been unassigned from this ride.
+        no-driver-assigned-error: No driver assigned to this ride.
+        failed-to-load-order-label: Failed to load ride label.
         failed-to-load-waypoint-label: Failed to load waypoint label.
-        unable-to-add-entity: Unable to add new entity to order.
-        assign-driver-success: Driver ({driverName}) has been assigned to order {orderId}.
-        cancel-title: Are you sure you wish to cancel this order?
-        cancel-body: Once this order is canceled, the order record will still be visible but activity cannot be added to this order.
-        cancel-success: Order {orderId} has been canceled.
-        dispatch-title: Are you sure you want to dispatch this order?
-        dispatch-body: Once this order is dispatched the assigned driver will be notified.
-        dispatch-success: Order {orderId} has been dispatched.
-        order-bulk-search: Input comma delimited order ID's or tracking numbers to perform a bulk search
+        unable-to-add-entity: Unable to add new entity to ride.
+        assign-driver-success: Driver ({driverName}) has been assigned to ride {orderId}.
+        cancel-title: Are you sure you wish to cancel this ride?
+        cancel-body: Once this ride is canceled, the ride record will still be visible but activity cannot be added to this ride.
+        cancel-success: Ride {orderId} has been canceled.
+        dispatch-title: Are you sure you want to dispatch this ride?
+        dispatch-body: Once this ride is dispatched the assigned driver will be notified.
+        dispatch-success: Ride {orderId} has been dispatched.
+        order-bulk-search: Input comma delimited ride ID's or tracking numbers to perform a bulk search
     actions:
         create-new-customer: Create New Customer
         create-new-facilitator: Create New Facilitator
@@ -689,14 +689,14 @@ order:
         reload-activity: Reload Activity
         view-activity-as-timeline: View as Timeline
         view-activity-as-list: View as List
-        cancel-order: Cancel Order
-        dispatch-order: Dispatch Order
-        dispatch-orders: Dispatch Orders
-        assign-driver-to-orders: Assign Driver to Orders
-        edit-order-details: Edit Order Details
-        edit-order-route: Edit Order Route
-        edit-order-metadata: Edit Order Metadata
-        update-order-activity: Update Order Activity
+        cancel-order: Cancel Ride
+        dispatch-order: Dispatch Ride
+        dispatch-orders: Dispatch Rides
+        assign-driver-to-orders: Assign Driver to Rides
+        edit-order-details: Edit Ride Details
+        edit-order-route: Edit Ride Route
+        edit-order-metadata: Edit Ride Metadata
+        update-order-activity: Update Ride Activity
         submit-new-activity: Submit New Activity
         add-entity: Add Entity
         unassign-driver-name: >-
@@ -704,10 +704,10 @@ order:
     schedule-card:
         destination: Destination
         unassign-driver: Unassign Driver?
-        unassign-text: You are about to unassign the driver for Order {orderId}. Click continue to confirm removal of driver.
+        unassign-text: You are about to unassign the driver for Ride {orderId}. Click continue to confirm removal of driver.
         unassign-button: Continue and unassign driver
         assign-driver: Assign New Driver?
-        assign-text: You are about to assign a new driver ({driverName}) to Order {orderId}. Click continue to confirm driver.
+        assign-text: You are about to assign a new driver ({driverName}) to Ride {orderId}. Click continue to confirm driver.
         assign-button: Continue and assign driver
         date: Date scheduled
         date-created: Date created
@@ -718,27 +718,27 @@ order:
         select-driver: Select Driver
         select-vehicle: Select Vehicle
     kanban:
-        status-updated: Order activity updated to {status} status.
-        cannot-update-status: Order unable to move to {status} status.
+        status-updated: Ride activity updated to {status} status.
+        cannot-update-status: Ride unable to move to {status} status.
 
 order-config-manager:
-    title: Orders Configuration
-    message: Order configurations allow you to define dynamic configurations which will tell Fleetbase how different types of orders should be executed.
+    title: Ride Configuration
+    message: Ride configurations allow you to define dynamic configurations which will tell Fleetbase how different types of rides should be executed.
     configuration: Configuration
-    new-order-config: New Order Config
-    select-order-config: Select Order Config
-    create-new-title: Create a new order configuration
-    create-warning-message: Order configuration requires a name
-    create-success-message: New order config created successfully.
-    no-order-config-selected: No order configuration selected.
+    new-order-config: New Ride Config
+    select-order-config: Select Ride Config
+    create-new-title: Create a new ride configuration
+    create-warning-message: Ride configuration requires a name
+    create-success-message: New ride config created successfully.
+    no-order-config-selected: No ride configuration selected.
     saved-success-message: '{orderConfigName} configuration saved.'
-    cloned-success-message: Order config successfully cloned.
+    cloned-success-message: Ride config successfully cloned.
     enter-clone-name: Enter name of cloned configuration
     no-config-name-warning-message: No config name entered.
-    delete-warning-message: Once this order configuration is deleted you will not be able to create orders using it anymore. Are you sure?
+    delete-warning-message: Once this ride configuration is deleted you will not be able to create rides using it anymore. Are you sure?
     uninstall-order-config: Uninstall Configuration
     uninstall-order-config-success-message: Extension {extensionName} uninstalled.
-    select-order-config-to-start: Select or create an order config to start.
+    select-order-config-to-start: Select or create a ride config to start.
     tabs:
         details: Details
         custom-fields: Custom Fields
@@ -756,8 +756,8 @@ order-config-manager:
         controls: Controls
         delete-config: Delete Config
         delete:
-            delete-title: Delete this order config?
-            delete-body-message: Once this order config is deleted it will not be recoverable and you will lose all configurations.
+            delete-title: Delete this ride config?
+            delete-body-message: Once this ride config is deleted it will not be recoverable and you will lose all configurations.
             confirm-delete: Delete
     activity-flow:
         save-activity-flow: Save Activity Flow
@@ -787,8 +787,8 @@ order-config-manager:
         delete-custom-entity-body: Once this custom entity is deleted it will not be recoverable and you will lose all configurations.
         confirm-delete: Confirm
     types:
-        no-order-installed: No order configurations installed!
-        you-have-no-configs: You currently have no order configs installed, check at the extensions to install an order configuration to get started.
+        no-order-installed: No ride configurations installed!
+        you-have-no-configs: You currently have no ride configs installed, check at the extensions to install a ride configuration to get started.
         view-extensions: View extensions
 
 place:
@@ -840,7 +840,7 @@ service-rate:
         calculation-method-help-text: Method used to calculate the COD fee.
         calculation-method-label: COD Fee Calculation Method
         calculation-method-placeholder: Select COD fee calculation method
-        cash-delivery-label: 'Enable additional fee for `cash on delivery` orders?'
+        cash-delivery-label: 'Enable additional fee for `cash on delivery` rides?'
         cash-delivery-title: Cash on Delivery
         custom-algorithm-info-message: "This option is to define a custom calculation for this service's fee with variables."
         custom-algorithm-info-second-message: Note that variables must be wrapped in a single curly brace.
@@ -850,7 +850,7 @@ service-rate:
         deminsions-unit: Dimension
         distance: Distance
         distance-continue-message: >-
-            - the distance in meters from the order route.
+            - the distance in meters from the ride route.
         distance-message: distance
         distance-unit: Distance Unit
         distance-unit-help-text: The unit of distance can be either per kilometer or meter.
@@ -861,14 +861,14 @@ service-rate:
         estimated-days: Estimated Delivery Days
         estimated-days-help-text: 'The estimated number of days this service will take. For a same-day service use `0`.'
         example: Example
-        example-message: If the order request is a distance of 2,200 meters with an ETA of 30 minutes.
+        example-message: If the ride request is a distance of 2,200 meters with an ETA of 30 minutes.
         example-second-message: Then the following formula will calculate a service fee of $2.50, which will be added to the base fee.
         fee: Fee
         fee-percentage: Cash on Delivery Fee Percentage
         fee-percentage-help-text: Defines a percentage based fee from the service rate subtotal to be added as the COD fee.
         fixed-meter: Fixed Meter Options
         fixed-meter-example-text: >-
-            For example: Every 1 kilometer a fixed fee is defined. If the distance traveled by the order is 3,300 meters the fixed fee for the 3rd kilometer will be added to the sum of the base fee.
+            For example: Every 1 kilometer a fixed fee is defined. If the distance traveled by the ride is 3,300 meters the fixed fee for the 3rd kilometer will be added to the sum of the base fee.
         fixed-meter-text: This option defines a fixed fee per kilometer.
         flat-fee-help-text: Defines a flat fee to be added during peak hours.
         flat-fee-label: Peak Hours Flat Fee
@@ -882,20 +882,20 @@ service-rate:
         maximum-distance-help-text: The maximum distance servicable.
         min: Min
         min-drop: Min Drop
-        order-type-placeholder: Order Type Placeholder
+        order-type-placeholder: Ride Type Placeholder
         peak-hours-end-help-text: Defines the what time the peak hour fee ends.
         peak-hours-end-label: Peak Hours End
         peak-hours-fee-help-text: Method used to calculate the peak hours fee.
         peak-hours-fee-label: Peak Hours Fee Calculation Method
         peak-hours-fee-placeholder: Select peak hours fee calculation method
-        peak-hours-label: 'Enable additional fee for order made during service defined `peak hours`?'
+        peak-hours-label: 'Enable additional fee for ride made during service defined `peak hours`?'
         peak-hours-percentage-help-text: Defines a percentage based fee from the service rate subtotal to be added during peak hours.
         peak-hours-percentage-label: Peak Hours Fee Percentage
         peak-hours-start-help-text: Defines the what time the peak hour fee starts.
         peak-hours-start-label: Peak Hours Start
         peak-hours-title: Peak Hours
         per-drop-off-example-text: >-
-            For example: 1-5 dropoffs in the order will cost $x amount, 5-10 dropoffs per order will cost $x amount. This will be added to the sum of the base fee.
+            For example: 1-5 dropoffs in the ride will cost $x amount, 5-10 dropoffs per ride will cost $x amount. This will be added to the sum of the base fee.
         per-drop-off-text: This option defines a fixed fee per drop-offs.
         per-drop-off-title: Per Drop-off Options
         per-meter: Per Meter
@@ -911,14 +911,14 @@ service-rate:
         rate-calculation-placeholder: Select rate calculation method
         restrict-service-title: Restrict Service
         select-unit-placeholder: Select unit
-        select-order-type: Select order type
-        service-area-help-text: Restrict this service to order request originating from a service area.
+        select-order-type: Select ride type
+        service-area-help-text: Restrict this service to ride request originating from a service area.
         service-area-label: Service Area
         service-area-placeholder: Restrict to service area
         service-name: Service Name
         service-name-help-text: Display name for this service.
-        service-order-help-text: Select an order configuration to which this service rate will be exclusively applied. This ensures that only orders created with the selected order configuration can utilize this specific service rate.
-        service-order-label: Service Order Type
+        service-order-help-text: Select a ride configuration to which this service rate will be exclusively applied. This ensures that only rides created with the selected ride configuration can utilize this specific service rate.
+        service-order-label: Service Ride Type
         time-continue-message: >-
             - the route ETA in seconds.
         time-message: time
@@ -926,7 +926,7 @@ service-rate:
         weight-unit: Weight Unit
         width-label: Width
         width-placeholder: 'Width in {parcelFeeDimension}'
-        zone-help-text: Restrict this service to order request originating from a specific zone.
+        zone-help-text: Restrict this service to ride request originating from a specific zone.
         zone-label: Zone
         zone-placeholder: Restrict to zone
         cod-fee-label: Cod Fee Label
@@ -983,7 +983,7 @@ integrated-vendor:
         reset-credentials: Click here to reset credentials
         sandbox: Sandbox
         webhook: Webhook URL
-        webhook-help-text: Integrated vendors will typically require this so that Fleetbase can receive activity updates on the order. Do not change unless you know what you are doing! Changing this may break your order updates!
+        webhook-help-text: Integrated vendors will typically require this so that Fleetbase can receive activity updates on the ride. Do not change unless you know what you are doing! Changing this may break your ride updates!
         host: Custom Host
         host-help-text: Optionally provide a custom host that should be used for this integration.
         namespace: Custom Namespace
@@ -1049,10 +1049,10 @@ activity-form-panel:
     details: Details
     proof-of-delivery: Proof of Delivery
     require-pod: Requires Proof of Delivery
-    require-pod-help-text: This activity requires a proof to be created before it can be applied to the order.
+    require-pod-help-text: This activity requires a proof to be created before it can be applied to the ride.
     select-pod-method: Proof of Delivery Method
     pod-method-placeholder: Select Proof of Delivery Method
-    completes-order: Completes Order
+    completes-order: Completes Ride
     complete: Complete
     key-help: 'Enter a key used for programmatic decision-making. This key can represent one or several activities with the same identifier. Note: This key is not required to be unique.'
     code-help: Enter a unique identifier specific to this activity.
@@ -1100,8 +1100,8 @@ admin:
 entity-field-editing-settings:
     entitiy-field-editing-settings: Entity Field Editing Settings
     entity-field-editing-settings-help-text: These settings determine which fields of an entity are editable by a driver via Navigator App
-    select-order-config: Select Order Config
-    select-order-config-help-text: Select an order config which these settings will apply to
+    select-order-config: Select Ride Config
+    select-order-config-help-text: Select a ride config which these settings will apply to
     enable-driver-to-edit-entity-fields: Allow driver to edit entity details
     enable-driver-to-edit-entity-fields-help-text: Enabling this toggle grants the driver permission to modify specific entity fields chosen below.
 
@@ -1153,12 +1153,12 @@ live-map-drawer:
         message: Filter vehicles by keyword...
 
 scheduler:
-    success-message: Order {orderId} has been scheduled at {orderAt}.
-    info-message: Order {orderId} has been unscheduled.
+    success-message: Ride {orderId} has been scheduled at {orderAt}.
+    info-message: Ride {orderId} has been unscheduled.
     title: Scheduler
-    unscheduled-orders: Unscheduled Orders
-    scheduled-orders: Scheduled Orders
-    unauthorized-to-schedule: You are not authorized to schedule orders.
+    unscheduled-orders: Unscheduled Rides
+    scheduled-orders: Scheduled Rides
+    unauthorized-to-schedule: You are not authorized to schedule rides.
     scheduling-for: Scheduling for {orderId}
     add-shift: Add Shift
     create-shift: Create Shift
@@ -1241,7 +1241,7 @@ scheduler:
     frequency-weekly: Weekly
     frequency-monthly: Monthly
     today: Today
-    orders-tab: Order Schedule
+    orders-tab: Ride Schedule
     fleet-schedule-tab: Fleet Schedule
     break-start: Break Start
     break-end: Break End
@@ -1264,24 +1264,24 @@ scheduler:
     view-week: Week
     undo: Undo last action
     redo: Redo last action
-    search-orders: Search orders...
+    search-orders: Search rides...
     select-all: Select all
-    all-scheduled: All orders scheduled
+    all-scheduled: All rides scheduled
     not-scheduled: Not Scheduled
     expand-sidebar: Expand sidebar
     collapse-sidebar: Collapse sidebar
-    bulk-assign: Assign {count} orders
-    bulk-assign-title: Bulk Assign {count} Orders
-    bulk-assign-success: '{count} orders assigned successfully.'
-    bulk-assign-order-count: '{count} orders selected for assignment'
-    bulk-assign-spacing-hint: Orders will be scheduled sequentially starting from the selected date and time, spaced by estimated duration.
+    bulk-assign: Assign {count} rides
+    bulk-assign-title: Bulk Assign {count} Rides
+    bulk-assign-success: '{count} rides assigned successfully.'
+    bulk-assign-order-count: '{count} rides selected for assignment'
+    bulk-assign-spacing-hint: Rides will be scheduled sequentially starting from the selected date and time, spaced by estimated duration.
     assign-to-driver: Assign to Driver
-    assign-orders: Assign Orders
-    orders-to-assign: '{count} orders to assign'
+    assign-orders: Assign Rides
+    orders-to-assign: '{count} rides to assign'
     scheduled-date: Scheduled Date
     conflict-title: Scheduling Conflict Detected
-    conflict-description: '{orderTracking} overlaps with an existing order for {driverName}.'
-    conflicting-orders: Conflicting Orders
+    conflict-description: '{orderTracking} overlaps with an existing ride for {driverName}.'
+    conflicting-orders: Conflicting Rides
     conflict-resolution-prompt: How would you like to resolve this conflict?
     auto-adjust: Auto-Adjust Time
     assign-anyway: Assign Anyway
@@ -1300,8 +1300,8 @@ modals:
         description: Config Description
 
     driver-assign-order:
-        order: Select Order
-        assign-order: Select Order to Assign
+        order: Select Ride
+        assign-order: Select Ride to Assign
 
     driver-assign-vehicle:
         vehicle: Select Vehicle
@@ -1443,19 +1443,19 @@ modals:
         unschedule: Unschedule
 
     order-form:
-        id-text: Use this field to optionally set a custom identifier or internal identifier for the order.
-        schedule-text: The date and time the order will be dispatched. If no driver is assigned at time of dispatch, the dispatch will fail. If the order is Ad-Hoc the order will be pinged to drivers in vicinity of pickup.
+        id-text: Use this field to optionally set a custom identifier or internal identifier for the ride.
+        schedule-text: The date and time the ride will be dispatched. If no driver is assigned at time of dispatch, the dispatch will fail. If the ride is Ad-Hoc the ride will be pinged to drivers in vicinity of pickup.
         customer: Customer
-        customer-text: Optionally assign the customer of this order. If it's a new customer, use the 'New Customer' button above.
+        customer-text: Optionally assign the customer of this ride. If it's a new customer, use the 'New Customer' button above.
         select-customer: Select Customer
         facilitator: Facilitator
-        facilitator-text: Optionally assign a facilitator for this order, a facilitator can be a 3rd party subcontractor or service that will facilitate the transport of this order.
+        facilitator-text: Optionally assign a facilitator for this ride, a facilitator can be a 3rd party subcontractor or service that will facilitate the transport of this ride.
         select-facilitator: Select Facilitator
         assign-driver: Assign Driver
-        assign-driver-text: Assign the driver this order will be dispatched to.
+        assign-driver-text: Assign the driver this ride will be dispatched to.
         select-driver: Select Driver
         assign-vehicle: Assign Vehicle
-        assign-vehicle-text: Assign the vehicle this order will be performed with.
+        assign-vehicle-text: Assign the vehicle this ride will be performed with.
         select-vehicle: Select Vehicle
 
     order-import:
@@ -1473,12 +1473,12 @@ modals:
         loading: Loading Label...
 
     order-new-activity:
-        select-message: Select an activity status to update order tracking activity, or input a custom activity.
-        order-currently-message: This order is currently {options}, additional activity will overwrite this status.
+        select-message: Select an activity status to update ride tracking activity, or input a custom activity.
+        order-currently-message: This ride is currently {options}, additional activity will overwrite this status.
         not-recommend-message: Fleetbase does not recommend this unless you absolutely know what you're doing.
         activity-options: Activity Options
         activity: activity
-        dispatch: This will trigger the order to dispatch.
+        dispatch: This will trigger the ride to dispatch.
         status: Custom activity status
         details: Custom activity details
         code: Custom activity code
@@ -1489,7 +1489,7 @@ modals:
         optimize: Optimize Route
         optimize-text: Fleetbase will automatically optimize the route.
         add: Add Waypoint
-        add-text: Use the `Add Waypoint` button to add more stops for this order. The Fleetbase routing engine will automatically optimize the route as each stop is added or removed.
+        add-text: Use the `Add Waypoint` button to add more stops for this ride. The Fleetbase routing engine will automatically optimize the route as each stop is added or removed.
         select-waypoint: Select Waypoint
         pickup: Pickup
         edit-address: Edit Address
@@ -1630,7 +1630,7 @@ modals:
         custom-namespace: Custom Namespace
         namespace-text: Optionally provide a custom namespace or api version that should be used for the integration.
         webhook: Webhook URL
-        webhook-text: Integrated vendors will typically require this so that Fleetbase can receive activity updates on the order. Do not change unless you know what you are doing! Changing this may break your order updates!
+        webhook-text: Integrated vendors will typically require this so that Fleetbase can receive activity updates on the ride. Do not change unless you know what you are doing! Changing this may break your ride updates!
         cancel-credentials: Cancel credentials reset
         reset-message: Sensitive credentials can only be reset, to update credentials you must re-enter the credentials.
         optionally: Optionally supply your own
@@ -1660,9 +1660,9 @@ widget:
     kpi-distance:
         title: Distance Travelled
     kpi-aov:
-        title: Avg Order Value
+        title: Avg Ride Value
     kpi-active-orders:
-        title: Active Orders
+        title: Active Rides
     kpi-drivers-online:
         title: Drivers Online
     kpi-open-issues:
@@ -1672,7 +1672,7 @@ widget:
     revenue-trend:
         title: Revenue Trend
     orders-by-status:
-        title: Order Volume by Status
+        title: Ride Volume by Status
     on-time-delivery:
         title: On-Time Delivery
     top-drivers:
@@ -1696,31 +1696,31 @@ widget:
         fuel-expenses: Fuel Expenses
         traveled: Distance Traveled
         total-time: Total Time
-        order-scheduled: Orders Scheduled
-        order-completed: Orders Completed
-        order-progress: Orders In Progress
-        order-canceled: Orders Canceled
+        order-scheduled: Rides Scheduled
+        order-completed: Rides Completed
+        order-progress: Rides In Progress
+        order-canceled: Rides Canceled
         driver-online: Drivers Online
         customers: Customers
         open-issue: Open Issue
         closed-issues: Closed Issues
     live-order-map:
-        loading: Loading orders in progress...
+        loading: Loading rides in progress...
         assigned: Driver Assigned
-        no-order: No orders in progress
-        message: When orders are in progress they will display in this widget and show real time activity.
+        no-order: No rides in progress
+        message: When rides are in progress they will display in this widget and show real time activity.
     recent-orders:
-        title: Recent Orders
-        loading: Loading recent orders...
-        no-orders: No orders for this week
-        message-part-1: There hasn't been any orders this week, get movement going by
-        message-part-2: creating a new order
-        message-part-3: or allow your customers to submit orders via API.
+        title: Recent Rides
+        loading: Loading recent rides...
+        no-orders: No rides for this week
+        message-part-1: There hasn't been any rides this week, get movement going by
+        message-part-2: creating a new ride
+        message-part-3: or allow your customers to submit rides via API.
     transactions:
         title: Recent Transactions
         loading: Loading recent transactions...
         no-transactions: No transactions this week
-        message: When orders are going through with service rates, Fleetbase tracks transactions automatically.
+        message: When rides are going through with service rates, Fleetbase tracks transactions automatically.
 
 display-panel:
     no-address: No {type} address!
@@ -1733,7 +1733,7 @@ global-search:
     search: Search by keyword...
 
 integrated-order-details:
-    order-id: Order ID
+    order-id: Ride ID
     quotation-id: Quotation ID
     driver-id: Driver ID
     link: Shareable Link
@@ -1781,15 +1781,15 @@ live-map:
     zone: Zone
 
 order-config:
-    create-new-title: Create a new order configuration
-    warning-message: Order configuration requires a name
-    success-message: New order config created successfully.
-    no-order-warning: No order configuration selected.
-    saved-success: '{orderName} order configuration saved.'
+    create-new-title: Create a new ride configuration
+    warning-message: Ride configuration requires a name
+    success-message: New ride config created successfully.
+    no-order-warning: No ride configuration selected.
+    saved-success: '{orderName} ride configuration saved.'
     enter-name-title: Enter name of cloned configuration
     no-config-warning: No config name entered.
-    cloned-success: Order config successfully cloned.
-    body: Once this order configuration is deleted you will not be able to create orders using it anymore. Are you sure?
+    cloned-success: Ride config successfully cloned.
+    body: Once this ride configuration is deleted you will not be able to create rides using it anymore. Are you sure?
     uninstall-title: Uninstall Configuration
     uninstall-success: Extension {extensionName} uninstalled.
     activity-flow-editor:
@@ -1802,10 +1802,10 @@ order-config:
         remove-text: Are you sure you wish to delete this status? All related activites and logic will be deleted along with the status.
         delete-button: Yes, delete
         unable-warning: The {status} must be in this order of sequence, unable to shift.
-        order-warning: The created status must always be the first sequence of an order flow.
+        order-warning: The created status must always be the first sequence of a ride flow.
         title: Activity Flow
-        message: Activity flow configuration will allow you to define the different types of tracking status activities that apply for this order type. Logic of the activity flow can also be configured.
-        order-flow: Order Flow
+        message: Activity flow configuration will allow you to define the different types of tracking status activities that apply for this ride type. Logic of the activity flow can also be configured.
+        order-flow: Ride Flow
         waypoint-flow: Waypoint Flow
         new-activity: New Activity
         activity-details: Activity Details
@@ -1817,7 +1817,7 @@ order-config:
         no-logic: No logic conditions applied
     details-editor:
         success: Installed
-        key-text: Pass this key into your order type to configure the order using this config.
+        key-text: Pass this key into your ride type to configure the ride using this config.
         namespace-text: Unique namespace for this extension.
         id: Extension ID
         id-text: Unique ID for this extension.
@@ -1829,7 +1829,7 @@ order-config:
     entities-editor:
         warning-message: No meta field key name entered.
         title: Entities
-        message: Entities configuration will allow you to define the different type of entities that should be selectable for this order type. These should be used like templates to make manual order creation faster.
+        message: Entities configuration will allow you to define the different type of entities that should be selectable for this ride type. These should be used like templates to make manual ride creation faster.
         type: Entity Type
         add-meta: Add meta field
     fields-editor:
@@ -1848,17 +1848,17 @@ order-config:
         field-title: Meta Fields
         new-field: New Custom Field
         new-custom-field: New Custom Fields Group
-        field-text: Meta fields configuration will allow you to define custom input fields that will be applied to orders.
+        field-text: Meta fields configuration will allow you to define custom input fields that will be applied to rides.
         custom-field-group: Custom Fields Group
         default-field: Default Fields
         custom-field: Custom Field
         type: Field Type
         select-type: Select field type
         add-option: Add Option
-    select-message: Select an order configuration to modify, or click "New Config" to create a new order configuration.
+    select-message: Select a ride configuration to modify, or click "New Config" to create a new ride configuration.
     new-config: New Config
-    loading-configuration: Loading your order configurations...
-    select-order: Select order configuration
+    loading-configuration: Loading your ride configurations...
+    select-order: Select ride configuration
     save-changes: Save Changes
     details: Details
     fields: Custom Fields
@@ -1866,17 +1866,17 @@ order-config:
     entities: Entities
 
 order-list-overlay:
-    search: Search orders...
+    search: Search rides...
     selected: Selected
     assign: Assign to driver...
-    cancel: Cancel orders...
-    delete: Delete orders...
-    dispatch: Dispatch orders...
+    cancel: Cancel rides...
+    delete: Delete rides...
+    dispatch: Dispatch rides...
     actions: Actions
-    create-order: Create new order...
+    create-order: Create new ride...
     create-fleet: Create new fleet...
-    active-orders: Active Orders
-    unassigned-orders: Unassigned Orders
+    active-orders: Active Rides
+    unassigned-orders: Unassigned Rides
 
 route-list:
     expand: Tap to expand
@@ -1931,7 +1931,7 @@ settings:
             title-completed: Onboarding was completed successfully!
             title-incomplete: Complete this onboard process to accept payments.
             subtitle-completed: Your onboard was successful and you're now able to accept and receive payments from customers and 3rd parties.
-            subtitle-incomplete: This onboard process must be completed for payments to be accepted for orders.
+            subtitle-incomplete: This onboard process must be completed for payments to be accepted for rides.
             button-continue: Continue
             button-start: Start onboard now
             button-in-progress: Onboard in progress
@@ -1990,37 +1990,37 @@ orchestrator:
     settings-title: Orchestrator Settings
     engine-settings: Allocation Engine
     active-engine: Active Allocation Engine
-    active-engine-help: Select which allocation engine is used to assign orders to drivers and vehicles.
-    auto-allocate-on-create: Auto-Allocate on Order Creation
-    auto-allocate-on-create-label: Automatically run allocation when a new order is created.
+    active-engine-help: Select which allocation engine is used to assign rides to drivers and vehicles.
+    auto-allocate-on-create: Auto-Allocate on Ride Creation
+    auto-allocate-on-create-label: Automatically run allocation when a new ride is created.
     auto-reallocate-on-complete: Auto Re-Allocate on Delivery Completion
     auto-reallocate-on-complete-label: Re-run allocation when a delivery is completed to fill freed capacity.
     constraint-settings: Allocation Constraints
     max-travel-time: Max Travel Time (seconds)
     max-travel-time-help: Maximum travel time in seconds a driver may be assigned. Leave 0 for no limit.
     balance-workload: Balance Workload
-    balance-workload-label: Distribute orders evenly across available drivers and vehicles.
+    balance-workload-label: Distribute rides evenly across available drivers and vehicles.
     settings-saved: Orchestrator settings saved.
     workbench-title: Orchestrator Workbench
-    unassigned-orders: Unassigned Orders
-    no-unassigned-orders: No unassigned orders — all caught up!
+    unassigned-orders: Unassigned Rides
+    no-unassigned-orders: No unassigned rides — all caught up!
     run-allocation: Run Orchestrator
     running: Running…
     plan-ready: Plan ready — review and commit.
     commit-plan: Commit Plan
     discard-plan: Discard
-    committed: 'Orchestration committed — {count} order(s) assigned.'
+    committed: 'Orchestration committed — {count} ride(s) assigned.'
     committed-badge: Plan committed
     overridden: Overridden
     on-shift: On Shift
     empty-state-title: No orchestration plan yet
-    empty-state-body: Click "Run Orchestrator" to generate an optimized assignment plan for unassigned orders.
-    unassigned-warning: Some orders could not be assigned — insufficient vehicle capacity or no drivers on shift.
+    empty-state-body: Click "Run Orchestrator" to generate an optimized assignment plan for unassigned rides.
+    unassigned-warning: Some rides could not be assigned — insufficient vehicle capacity or no drivers on shift.
     # Workbench toolbar & options
     run-orchestration: Run Orchestrator
     options: Options
     mode: Mode
-    mode-allocate: Allocate Orders
+    mode-allocate: Allocate Rides
     mode-optimize: Optimize Routes
     engine: Engine
     allocation-strategy: Allocation Strategy
@@ -2036,7 +2036,7 @@ orchestrator:
     unassigned-count: 'Unassigned:'
     clear: Clear
     # Order pool
-    search-orders: Search orders…
+    search-orders: Search rides…
     filter-all: All
     filter-scheduled: Scheduled
     filter-urgent: Urgent
@@ -2045,7 +2045,7 @@ orchestrator:
     filter-imported: Imported
     advanced-filters: Advanced Filters
     filter-country: Country
-    filter-type: Order Type
+    filter-type: Ride Type
     filter-status: Status
     filter-date: Scheduled Date
     filter-country-placeholder: All countries
@@ -2057,8 +2057,8 @@ orchestrator:
     selected: selected
     clear-selection: Clear
     # Panel toggles
-    show-orders: Show Order Pool
-    hide-orders: Hide Order Pool
+    show-orders: Show Ride Pool
+    hide-orders: Hide Ride Pool
     show-drivers: Show Resources
     hide-drivers: Hide Resources
     # Driver / resource panel
@@ -2081,9 +2081,9 @@ orchestrator:
     route: Route
     drivers-selected: drivers selected
     vehicles-selected: vehicles selected
-    drop-orders-here: Drop orders here
+    drop-orders-here: Drop rides here
     # Import modal
-    import-orders: Import Orders
+    import-orders: Import Rides
     import-step-upload: Upload
     import-step-map: Map Columns
     import-step-preview: Preview & Import
@@ -2104,12 +2104,12 @@ orchestrator:
     mapped: mapped
     mapping-required-hint: 'Dropoff Street 1 is required before you can continue.'
     select-column: '— skip —'
-    data-preview: 'First 3 orders preview:'
+    data-preview: 'First 3 rides preview:'
     preview-import: Preview Import
-    preview-desc: '{count} orders ready to import'
+    preview-desc: '{count} rides ready to import'
     errors: errors
     all-rows-valid: All rows valid
-    validation-warning: '{count} order(s) have errors and will be skipped.'
+    validation-warning: '{count} ride(s) have errors and will be skipped.'
     import-confirm: Confirm Import
     importing: 'Importing…'
     col-pickup: Pickup
@@ -2129,8 +2129,8 @@ orchestrator:
     col-preview-pickup-dropoff-stops: 'P & D + {count} Stops'
     error: Error
     valid: Valid
-    import-success: '{count} order(s) imported successfully.'
-    no-valid-rows: No valid orders to import.
+    import-success: '{count} ride(s) imported successfully.'
+    no-valid-rows: No valid rides to import.
     invalid-file-type: 'Please upload a .csv, .xlsx or .xls file.'
     parse-error: Could not parse the file. Please check the format.
     read-error: Could not read the file.
@@ -2157,7 +2157,7 @@ orchestrator:
     save-phase: Save Phase
     select-phase-to-edit: Select a phase to edit its settings.
     run-phases: 'Run {count} Phase(s)'
-    include-order-statuses: Include Order Statuses
+    include-order-statuses: Include Ride Statuses
     constraints: Constraints
     auto-commit: Auto-commit after phase
     # Allocation modes
@@ -2170,15 +2170,15 @@ orchestrator:
     status-started: Started
     # Card fields settings
     card-fields: Card Fields
-    card-fields-description: Configure which fields are displayed on order cards in the workbench. Fields are grouped by order config so you can tailor the view for each order type.
-    card-fields-saved: Order card fields saved.
+    card-fields-description: Configure which fields are displayed on ride cards in the workbench. Fields are grouped by ride config so you can tailor the view for each ride type.
+    card-fields-saved: Ride card fields saved.
     save-card-fields: Save Card Fields
     standard-fields: Standard Fields
-    standard-fields-description: These fields appear on every order card regardless of order type.
-    config-fields-description: 'Custom fields for {name} orders.'
+    standard-fields-description: These fields appear on every ride card regardless of ride type.
+    config-fields-description: 'Custom fields for {name} rides.'
     meta-fields: Meta Fields
     meta-fields-description: Free-form metadata keys pushed by integrations.
-    no-custom-fields: No custom fields defined for this order config.
+    no-custom-fields: No custom fields defined for this ride config.
     field-tracking: Tracking Number
     field-status: Status
     field-scheduled-at: Scheduled At
@@ -2199,23 +2199,23 @@ orchestrator:
     collapse-route: Collapse route
     expand-route: Expand route
     no-plan: Run the orchestrator to see the proposed plan.
-    unassigned-description: These orders could not be assigned. They will remain in the queue for re-allocation.
+    unassigned-description: These rides could not be assigned. They will remain in the queue for re-allocation.
     unassigned: unassigned
     # General additions
     vehicles: Vehicles
     drivers: Drivers
-    orders: Orders
+    orders: Rides
     cancel: Cancel
     no-vehicles: No vehicles found.
     no-drivers: No drivers found.
-    no-orders: No orders found.
+    no-orders: No rides found.
     expand-panel: Expand panel
     collapse-panel: Collapse panel
     # Run error state
     run-failed-title: No assignments returned
     try-again: Try Again
     change-resources: Change Resources
-    no-assignments-returned: The orchestrator could not assign any orders. Check that vehicles have sufficient capacity and drivers are on shift.
+    no-assignments-returned: The orchestrator could not assign any rides. Check that vehicles have sufficient capacity and drivers are on shift.
     # Stop list labels
     stop-type-pickup: Pickup
     stop-type-dropoff: Dropoff

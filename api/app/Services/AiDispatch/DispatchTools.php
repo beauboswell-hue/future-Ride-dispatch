@@ -77,6 +77,28 @@ class DispatchTools
             'description' => 'Calendar date in the company timezone as YYYY-MM-DD, or the words "today", "tomorrow" or "yesterday". Defaults to today.',
         ];
 
+        // Shared by prepare_duplicate_ride and prepare_copy_trip.
+        $copyParams = [
+            'type'       => 'object',
+            'properties' => [
+                'source_order_id' => ['type' => 'string', 'description' => 'public_id of the ride (order) to copy (e.g. order_hfL5KWnBuA).'],
+                'pickup_datetime' => ['type' => 'string', 'description' => 'New pickup in company local time, YYYY-MM-DD HH:MM (24h). For "same time", reuse the source pickup time of day.'],
+                'driver'          => ['type' => 'string', 'description' => 'Only if the dispatcher asked for a driver: name or driver public_id.'],
+                'passenger_name'  => ['type' => 'string'],
+                'passenger_phone' => ['type' => 'string'],
+                'passenger_email' => ['type' => 'string'],
+                'pickup_address'  => ['type' => 'string', 'description' => 'Only to change the pickup.'],
+                'dropoff_address' => ['type' => 'string', 'description' => 'Only to change the drop-off.'],
+                'vehicle_type'    => ['type' => 'string'],
+                'passenger_count' => ['type' => 'integer'],
+                'luggage_count'   => ['type' => 'integer'],
+                'child_seats'     => ['type' => 'integer'],
+                'flight_number'   => ['type' => 'string', 'description' => 'Flight numbers are not copied; pass one only if the dispatcher gives it.'],
+                'notes'           => ['type' => 'string', 'description' => 'Replaces the copied dispatch notes.'],
+            ],
+            'required'   => ['source_order_id', 'pickup_datetime'],
+        ];
+
         return [
             [
                 'name'        => 'get_unassigned_orders',
@@ -118,7 +140,7 @@ class DispatchTools
             ],
             [
                 'name'        => 'search_orders_by_customer',
-                'description' => 'Find a customer\'s trips (past and upcoming) by passenger name, phone or email, newest first. Matches the passenger on the order and the linked customer record (case-insensitive, partial names allowed). Returns each trip\'s public_id, pickup time, status, passenger name/phone/email, pickup, drop-off and stops, vehicle choice, pax, child seats, luggage, driver and dispatch notes. Use it whenever the dispatcher asks to look up, find, check or copy a customer\'s trips.',
+                'description' => 'Find a customer\'s rides (Fleetbase orders, past and upcoming) by passenger name, phone or email, newest first. Matches the passenger on the order and the linked customer record (case-insensitive, partial names allowed). Returns each trip\'s public_id, pickup time, status, passenger name/phone/email, pickup, drop-off and stops, vehicle choice, pax, child seats, luggage, driver and dispatch notes. Use it whenever the dispatcher asks to look up, find, check, duplicate or copy a customer\'s rides or trips.',
                 'parameters'  => [
                     'type'       => 'object',
                     'properties' => [
@@ -151,7 +173,7 @@ class DispatchTools
             ],
             [
                 'name'        => 'prepare_create_order',
-                'description' => 'PREPARE (does not save) a new trip. Validates the details and returns a confirmation card the dispatcher must approve. Required: passenger_name, passenger_phone or passenger_email, pickup_datetime, pickup_address, dropoff_address. If anything required is missing or invalid, ask the dispatcher instead of guessing.',
+                'description' => 'PREPARE (does not save) a new ride (Fleetbase order). Shows a "Create Ride" card. Validates the details and returns a confirmation card the dispatcher must approve. Required: passenger_name, passenger_phone or passenger_email, pickup_datetime, pickup_address, dropoff_address. If anything required is missing or invalid, ask the dispatcher instead of guessing.',
                 'parameters'  => [
                     'type'       => 'object',
                     'properties' => [
@@ -172,28 +194,14 @@ class DispatchTools
                 ],
             ],
             [
+                'name'        => 'prepare_duplicate_ride',
+                'description' => 'PREPARE (does not save) a duplicate of an existing ride (Fleetbase order) for a new pickup date/time, e.g. "duplicate Atul Gupta\'s last ride for a week from today". Passenger, phone, email, the trip (pickup, stops, drop-off), vehicle choice, pax, child seats, luggage, notes and any stored fare carry over. The driver is left unassigned unless "driver" is given. Shows a "Create Ride" card the dispatcher must approve. Find the source ride with search_orders_by_customer first. Any other field passed here overrides the copied value.',
+                'parameters'  => $copyParams,
+            ],
+            [
                 'name'        => 'prepare_copy_trip',
-                'description' => 'PREPARE (does not save) a new trip copied from an existing order: passenger, phone, email, pickup, drop-off, stops, vehicle choice, pax, child seats, luggage, notes and any stored quote carry over, with a new pickup date/time. The driver is left unassigned unless "driver" is given. Returns a confirmation card the dispatcher must approve. Find the source with search_orders_by_customer first. Any other field passed here overrides the copied value.',
-                'parameters'  => [
-                    'type'       => 'object',
-                    'properties' => [
-                        'source_order_id' => ['type' => 'string', 'description' => 'public_id of the order to copy (e.g. order_hfL5KWnBuA).'],
-                        'pickup_datetime' => ['type' => 'string', 'description' => 'New pickup in company local time, YYYY-MM-DD HH:MM (24h). For "same time", reuse the source pickup time of day.'],
-                        'driver'          => ['type' => 'string', 'description' => 'Only if the dispatcher asked for a driver: name or driver public_id.'],
-                        'passenger_name'  => ['type' => 'string'],
-                        'passenger_phone' => ['type' => 'string'],
-                        'passenger_email' => ['type' => 'string'],
-                        'pickup_address'  => ['type' => 'string', 'description' => 'Only to change the pickup.'],
-                        'dropoff_address' => ['type' => 'string', 'description' => 'Only to change the drop-off.'],
-                        'vehicle_type'    => ['type' => 'string'],
-                        'passenger_count' => ['type' => 'integer'],
-                        'luggage_count'   => ['type' => 'integer'],
-                        'child_seats'     => ['type' => 'integer'],
-                        'flight_number'   => ['type' => 'string', 'description' => 'Flight numbers are not copied; pass one only if the dispatcher gives it.'],
-                        'notes'           => ['type' => 'string', 'description' => 'Replaces the copied dispatch notes.'],
-                    ],
-                    'required'   => ['source_order_id', 'pickup_datetime'],
-                ],
+                'description' => 'PREPARE (does not save) a new ride that reuses the trip legs (pickup, stops, drop-off) of an existing ride, typically for a different passenger or with changed details. Everything else carries over unless overridden, as with prepare_duplicate_ride. Shows a "Copy Trip" card the dispatcher must approve. Use this when the dispatcher asks to copy/reuse a trip or route; use prepare_duplicate_ride to duplicate or rebook a whole ride.',
+                'parameters'  => $copyParams,
             ],
             [
                 'name'        => 'prepare_assign_driver',
@@ -253,6 +261,7 @@ class DispatchTools
                 ),
                 'find_places'                  => $this->findPlaces((string) ($input['query'] ?? '')),
                 'prepare_create_order',
+                'prepare_duplicate_ride',
                 'prepare_copy_trip',
                 'prepare_assign_driver',
                 'prepare_update_order_status'  => $this->prepare($name, $input),
@@ -549,7 +558,8 @@ class DispatchTools
 
         $result = match ($tool) {
             'prepare_create_order'        => $this->actions->prepareCreateOrder($input),
-            'prepare_copy_trip'           => $this->actions->prepareCopyTrip($input),
+            'prepare_duplicate_ride'      => $this->actions->prepareCopyTrip($input, 'ride'),
+            'prepare_copy_trip'           => $this->actions->prepareCopyTrip($input, 'trip'),
             'prepare_assign_driver'       => $this->actions->prepareAssignDriver($input),
             'prepare_update_order_status' => $this->actions->prepareUpdateOrderStatus($input),
         };

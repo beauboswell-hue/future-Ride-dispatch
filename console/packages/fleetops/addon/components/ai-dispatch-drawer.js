@@ -35,7 +35,7 @@ function extensionForMime(mime = '') {
     return 'webm';
 }
 
-const SUGGESTIONS = ['What is unassigned today?', 'Which trips are in progress right now?', 'Show driver status for today', "List tomorrow's unassigned pickups"];
+const SUGGESTIONS = ['What is unassigned today?', 'Which rides are in progress right now?', 'Show driver status for today', "List tomorrow's unassigned pickups"];
 
 function escapeHtml(value) {
     return String(value ?? '')
@@ -294,7 +294,7 @@ export default class AiDispatchDrawerComponent extends Component {
 
     get inputPlaceholder() {
         if (this.isTranscribing) return 'Transcribing…';
-        return this.isListening ? 'Listening…' : 'Ask, book a trip, assign a driver…';
+        return this.isListening ? 'Listening…' : 'Ask, book a ride, assign a driver…';
     }
 
     get inputDisabled() {

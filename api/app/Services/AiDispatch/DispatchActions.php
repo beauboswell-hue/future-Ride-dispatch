@@ -86,7 +86,7 @@ class DispatchActions
         if ($denied = $this->denied('create_order')) {
             return $denied;
         }
-        $tool = $copy ? 'prepare_copy_trip' : 'prepare_create_order';
+        $tool = $copy ? (($copy['kind'] ?? 'trip') === 'ride' ? 'prepare_duplicate_ride' : 'prepare_copy_trip') : 'prepare_create_order';
 
         $errors   = [];
         $warnings = [];
@@ -240,8 +240,8 @@ class DispatchActions
         }
 
         return $this->storePending('create_order', $params, [
-            'title'   => $copy ? 'Copy trip' : 'Create new order',
-            'summary' => ($copy ? "Copy of {$copy['source']->public_id} " : 'New trip ') . "for {$name} on " . $pickupAt->format('M j \a\t g:i A') . '.',
+            'title'   => ($copy && ($copy['kind'] ?? 'trip') !== 'ride') ? 'Copy Trip' : 'Create Ride',
+            'summary' => ($copy ? ((($copy['kind'] ?? 'trip') === 'ride' ? 'Duplicate of ' : 'Trip copied from ') . "{$copy['source']->public_id} ") : 'New ride ') . "for {$name} on " . $pickupAt->format('M j \a\t g:i A') . '.',
             'fields'  => $fields,
             'effects' => $effects,
             'date'    => $pickupAt->toDateString(),
@@ -255,11 +255,13 @@ class DispatchActions
     protected const COPY_META_PRICE_PATTERN = '/(^|[_-])(quote|quoted|price|fare|rate|amount|currency|gratuity|tip|tolls?|surcharge|discount|total|subtotal)([_-]|$)/i';
 
     /**
-     * PREPARE a new trip copied from an existing order (same company). Passenger, places, stops,
-     * vehicle, pax, seats, luggage, notes and any stored quote carry over; the pickup time is new;
-     * no driver unless one is asked for. Fields in $in override the copied values.
+     * PREPARE a new ride (Order) copied from an existing one (same company). Passenger, trip
+     * (pickup, stops, drop-off), vehicle, pax, seats, luggage, notes and any stored fare carry over;
+     * the pickup time is new; no driver unless one is asked for. Fields in $in override the copied
+     * values. $kind only changes the card: 'ride' = "Create Ride" (duplicate a whole ride),
+     * 'trip' = "Copy Trip" (reuse the pickup/drop-off legs).
      */
-    public function prepareCopyTrip(array $in): array
+    public function prepareCopyTrip(array $in, string $kind = 'trip'): array
     {
         if ($denied = $this->denied('create_order')) {
             return $denied;
@@ -358,6 +360,7 @@ class DispatchActions
             'extra_meta'           => $extraMeta,
             'driver'               => $driver,
             'warnings'             => $copyWarnings,
+            'kind'                 => $kind === 'ride' ? 'ride' : 'trip',
         ]);
     }
 
@@ -405,7 +408,7 @@ class DispatchActions
             'summary'         => "Assign {$driver->name} to {$order->public_id}.",
             'order_public_id' => $order->public_id,
             'fields'          => [
-                ['label' => 'Order', 'value' => $order->public_id],
+                ['label' => 'Ride', 'value' => $order->public_id],
                 ['label' => 'Pickup time', 'value' => $when?->format('D M j, g:i A') ?? '—'],
                 ['label' => 'Pickup', 'value' => $this->placeLabel(data_get($order, 'payload.pickup')) ?? '—'],
                 ['label' => 'Driver', 'value' => $driver->name . ($driver->online ? ' (online)' : ' (offline)')],
@@ -451,11 +454,11 @@ class DispatchActions
             'status'     => $code,
             'from'       => $order->status,
         ], [
-            'title'           => 'Change order status',
+            'title'           => 'Change ride status',
             'summary'         => "Move {$order->public_id} from {$order->status} to {$label}.",
             'order_public_id' => $order->public_id,
             'fields'          => [
-                ['label' => 'Order', 'value' => $order->public_id],
+                ['label' => 'Ride', 'value' => $order->public_id],
                 ['label' => 'Pickup time', 'value' => $when?->format('D M j, g:i A') ?? '—'],
                 ['label' => 'Driver', 'value' => data_get($order, 'driverAssigned.name') ?? 'Unassigned'],
                 ['label' => 'Status', 'value' => "{$order->status} → {$label}"],
@@ -613,7 +616,7 @@ class DispatchActions
             event(new OrderReady($order));
         })->afterCommit();
 
-        $message = "Created order {$order->public_id}" . (!empty($p['source_order_public_id']) ? " (copy of {$p['source_order_public_id']})" : '') . '.';
+        $message = "Created ride {$order->public_id}" . (!empty($p['source_order_public_id']) ? " (copy of {$p['source_order_public_id']})" : '') . '.';
         if ($driver) {
             try {
                 if ($driver->vehicle_uuid && !$order->vehicle_assigned_uuid) {
@@ -623,7 +626,7 @@ class DispatchActions
                 $message .= " Assigned {$driver->name}.";
             } catch (\Throwable $e) {
                 Log::warning('[ai-dispatch] driver assignment after copy failed', ['order' => $order->public_id, 'error' => $e->getMessage()]);
-                $message .= " The order was created, but assigning {$driver->name} failed; assign the driver manually.";
+                $message .= " The ride was created, but assigning {$driver->name} failed; assign the driver manually.";
             }
         }
 

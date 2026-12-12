@@ -38,7 +38,7 @@
     <div class="ai-dispatch-drawer__body" {{did-insert this.registerScroll}} aria-live="polite">
         {{#unless this.hasMessages}}
             <div class="ai-dispatch-empty">
-                <p class="text-xs text-gray-600 mb-3">Ask about unassigned trips, what's on the road, a specific confirmation number, or driver workload.</p>
+                <p class="text-xs text-gray-600 mb-3">Ask about unassigned rides, what's on the road, a specific confirmation number, or driver workload.</p>
                 <div class="flex flex-col space-y-1.5">
                     {{#each this.suggestions as |suggestion|}}
                         <button type="button" class="ai-dispatch-suggestion" {{on "click" (fn this.useSuggestion suggestion)}}>

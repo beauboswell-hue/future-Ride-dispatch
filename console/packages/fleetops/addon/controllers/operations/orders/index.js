@@ -196,7 +196,7 @@ export default class OperationsOrdersIndexController extends Controller {
                 resizable: true,
                 hidden: true,
                 filterable: true,
-                filterLabel: 'Payload ID',
+                filterLabel: 'Trip ID',
                 filterParam: 'payload',
                 filterComponent: 'filter/string',
             },
