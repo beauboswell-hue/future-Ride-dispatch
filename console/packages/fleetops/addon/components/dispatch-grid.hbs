@@ -243,6 +243,11 @@
                                     <span class="truncate font-semibold text-gray-950 text-xs" title={{item.passenger.name}}>
                                         {{item.passenger.name}}
                                     </span>
+                                    {{#if item.series}}
+                                        <span class="dispatch-grid-series-badge text-blue-500 shrink-0 cursor-help" title={{item.series.label}} aria-label={{item.series.label}}>
+                                            <FaIcon @icon="repeat" class="text-[10px]" />
+                                        </span>
+                                    {{/if}}
                                     {{#if item.notes}}
                                         <span class="text-amber-600 shrink-0 cursor-help" title={{item.notes}}>
                                             <FaIcon @icon="sticky-note" class="text-[11px]" />

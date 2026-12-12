@@ -3,6 +3,7 @@ import { tracked } from '@glimmer/tracking';
 import { inject as service } from '@ember/service';
 import { action } from '@ember/object';
 import { task } from 'ember-concurrency';
+import { seriesOf } from '../../services/ride-series';
 
 /**
  * Dispatch Grid right-click menu (Limo Anywhere style, Phase 1).
@@ -326,6 +327,7 @@ export default class DispatchGridContextMenuComponent extends Component {
     @service notifications;
     @service orderActions;
     @service orderCreation;
+    @service rideSeries;
 
     statusOptions = STATUS_OPTIONS;
     emailTemplates = EMAIL_TEMPLATES;
@@ -342,6 +344,8 @@ export default class DispatchGridContextMenuComponent extends Component {
     @tracked appDispatch = null;
     @tracked payment = null;
     @tracked fax = null;
+    /** Ride Series submenu expanded inside the open menu. */
+    @tracked seriesOpen = false;
 
     /** Cached GET dispatch-grid/capabilities: { value, at } */
     capabilitiesCache = null;
@@ -394,14 +398,73 @@ export default class DispatchGridContextMenuComponent extends Component {
             { id: 'settle-payment', label: 'Settle Payment', icon: 'credit-card', action: this.openSettlePayment },
             { id: 'logs', label: 'Reservation & Dispatch Logs', icon: 'clock-rotate-left', action: this.openLogs },
             { divider: true, id: 'd4' },
+            ...this.seriesMenuItems,
+            { divider: true, id: 'd5' },
             { id: 'cancel', label: 'Cancel Trip', icon: 'ban', action: this.cancelTrip, danger: true, disabled: closed },
         ];
+    }
+
+    /** "Ride Series ▸" parent; its items show indented below it while expanded. */
+    get seriesMenuItems() {
+        const order = this.order;
+        const series = seriesOf(order);
+        const parent = {
+            id: 'ride-series',
+            label: series ? `Ride Series (${series.label.replace(' ride series', '')})` : 'Ride Series',
+            icon: 'repeat',
+            submenu: true,
+            expanded: this.seriesOpen,
+            action: this.toggleSeriesMenu,
+        };
+        if (!this.seriesOpen) return [parent];
+
+        const children = [
+            {
+                id: 'series-make',
+                label: 'Make Series…',
+                icon: 'calendar-plus',
+                child: true,
+                action: this.makeSeries,
+                disabled: !this.rideSeries.canMakeSeries(order),
+                title: series ? 'This ride is already in a series.' : null,
+            },
+        ];
+        if (series) {
+            children.push(
+                { id: 'series-cancel', label: 'Cancel Series…', icon: 'ban', child: true, danger: true, action: this.cancelSeries },
+                { id: 'series-skip', label: 'Skip This Ride', icon: 'forward', child: true, action: this.skipRide, disabled: !this.rideSeries.canSkip(order) }
+            );
+        }
+        return [parent, ...children];
+    }
+
+    @action toggleSeriesMenu() {
+        this.seriesOpen = !this.seriesOpen;
+        // Re-fit the taller/shorter menu on screen and keep focus on the parent item.
+        requestAnimationFrame(() => {
+            if (!this.menuElement) return;
+            this.positionMenu(this.menuElement);
+            this.menuElement.querySelector('[data-action="' + (this.seriesOpen ? 'series-make' : 'ride-series') + '"]')?.focus({ preventScroll: true });
+        });
+    }
+
+    @action makeSeries(row) {
+        this.rideSeries.makeSeries(row.order, { onDone: () => this.notifyChanged(row.order) });
+    }
+
+    @action cancelSeries(row) {
+        this.rideSeries.cancelSeries(row.order, { onDone: () => this.notifyChanged(row.order) });
+    }
+
+    @action skipRide(row) {
+        this.rideSeries.skip(row.order, { onDone: () => this.notifyChanged(row.order) });
     }
 
     /* ---------------------------------------------------------------- menu lifecycle */
 
     @action setupMenu(element) {
         this.menuElement = element;
+        this.seriesOpen = false;
         this.positionMenu(element);
         document.addEventListener('mousedown', this.onDocumentMouseDown, true);
         document.addEventListener('keydown', this.onDocumentKeyDown, true);
@@ -446,6 +509,12 @@ export default class DispatchGridContextMenuComponent extends Component {
             this.close();
             return;
         }
+        const focusedAction = document.activeElement?.dataset?.action || '';
+        if ((event.key === 'ArrowRight' && focusedAction === 'ride-series' && !this.seriesOpen) || (event.key === 'ArrowLeft' && this.seriesOpen && (focusedAction === 'ride-series' || focusedAction.startsWith('series-')))) {
+            event.preventDefault();
+            this.toggleSeriesMenu();
+            return;
+        }
         if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
             event.preventDefault();
             const items = [...(this.menuElement?.querySelectorAll('[role="menuitem"]:not([disabled])') ?? [])];
@@ -468,6 +537,10 @@ export default class DispatchGridContextMenuComponent extends Component {
 
     @action runItem(item) {
         if (item.disabled) return;
+        if (item.submenu) {
+            item.action();
+            return;
+        }
         const row = this.row;
         this.close();
         if (row) {

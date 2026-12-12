@@ -98,6 +98,17 @@ class RouteServiceProvider extends ServiceProvider
                         Route::post('orders/{id}/settle-payment', 'settlePayment');
                         Route::post('orders/{id}/fax', 'fax');
                     });
+
+                // Ride Series (repeat a ride; meta.series_id). Bulk create/cancel send one summary SMS.
+                Route::prefix('int/v1/orders/{id}')
+                    ->middleware(['api', 'fleetbase.protected', 'throttle:30,1'])
+                    ->controller(\App\Http\Controllers\RideSeriesController::class)
+                    ->group(function () {
+                        Route::get('series', 'show');
+                        Route::post('make-series', 'makeSeries');
+                        Route::post('cancel-series', 'cancelSeries');
+                        Route::post('skip', 'skip');
+                    });
             }
         );
     }

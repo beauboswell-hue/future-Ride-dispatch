@@ -30,6 +30,31 @@ class OrderObserver
     public const FROM_PHONE_NUMBER = '+18888669741';
 
     /**
+     * True while RideSeriesService creates or cancels rides in bulk. Per-ride SMS (dispatch alert,
+     * customer confirmation) and per-ride Google Calendar calls are skipped; the service sends one
+     * summary SMS and queues one calendar sync for the whole batch instead.
+     * Octane reuses workers, so only set it through withoutPerRideNotifications().
+     */
+    protected static bool $bulkSeries = false;
+
+    /** Run $callback with per-ride notifications suppressed; always restores the previous state. */
+    public static function withoutPerRideNotifications(callable $callback): mixed
+    {
+        $previous          = static::$bulkSeries;
+        static::$bulkSeries = true;
+        try {
+            return $callback();
+        } finally {
+            static::$bulkSeries = $previous;
+        }
+    }
+
+    public static function perRideNotificationsSuppressed(): bool
+    {
+        return static::$bulkSeries;
+    }
+
+    /**
      * Handle the Order "saving" event.
      * Prevents console updates or partial payloads from blowing away existing booking notes and metadata.
      * Normalizes passenger_count, vehicle_selection, and notes in order meta.
@@ -126,6 +151,13 @@ class OrderObserver
             ]);
         }
 
+        $this->invalidateLiveCache();
+
+        // Ride series: the batch gets one summary SMS and one queued calendar sync instead.
+        if (static::$bulkSeries) {
+            return;
+        }
+
         try {
             if (class_exists(\App\Services\GoogleCalendarService::class)) {
                 app(\App\Services\GoogleCalendarService::class)->createEvent($order);
@@ -136,8 +168,6 @@ class OrderObserver
                 'exception' => $e,
             ]);
         }
-
-        $this->invalidateLiveCache();
 
         // 1. Dispatch Team Alert — deferred: console orders insert payload/places after Order::create
         $this->queueDispatchAlerts($order);
@@ -534,6 +564,11 @@ class OrderObserver
      */
     public function updated(Order $order): void
     {
+        if (static::$bulkSeries) {
+            $this->invalidateLiveCache(); // calendar is synced once for the batch
+            return;
+        }
+
         try {
             if (class_exists(\App\Services\GoogleCalendarService::class)) {
                 app(\App\Services\GoogleCalendarService::class)->updateEvent($order);

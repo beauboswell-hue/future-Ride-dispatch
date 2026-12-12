@@ -4,6 +4,7 @@ import { inject as service } from '@ember/service';
 import { isArray } from '@ember/array';
 import { action } from '@ember/object';
 import { later } from '@ember/runloop';
+import { seriesOf } from '../services/ride-series';
 
 function getTodayDateString() {
     const now = new Date();
@@ -632,7 +633,7 @@ export default class DispatchGridComponent extends Component {
         const signature = orders
             .map((o) => {
                 const scheduled = o.scheduled_at instanceof Date ? o.scheduled_at.getTime() : o.scheduled_at;
-                return `${o.id}:${o.status}:${o.driver_assigned?.id ?? o.driver_assigned_uuid ?? ''}:${o.vehicle_assigned?.id ?? o.vehicle_assigned_uuid ?? ''}:${scheduled ?? ''}`;
+                return `${o.id}:${o.status}:${o.driver_assigned?.id ?? o.driver_assigned_uuid ?? ''}:${o.vehicle_assigned?.id ?? o.vehicle_assigned_uuid ?? ''}:${scheduled ?? ''}:${seriesOf(o)?.id ?? ''}`;
             })
             .join('|');
         const key = `${this.statusFilter}_${this.activeDate}_${this.searchQuery}_${signature}`;
@@ -790,6 +791,7 @@ export default class DispatchGridComponent extends Component {
                 paxCount,
                 childSeatsCount,
                 notes,
+                series: seriesOf(order),
             };
         });
 

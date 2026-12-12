@@ -204,6 +204,31 @@ class DispatchTools
                 'parameters'  => $copyParams,
             ],
             [
+                'name'        => 'prepare_make_series',
+                'description' => 'PREPARE (does not save) a Ride Series: repeat an existing ride (copied passenger, trip, vehicle, fare, notes and time of day; driver unassigned) on a schedule. Shows ONE "Make Ride Series" card with the exact count and date range for the dispatcher to approve. Example: "Make Atul Gupta\'s Sunday ride a weekly series for 6 months" → find the ride with search_orders_by_customer, then frequency=weekly, duration=6m. Max 120 rides, 12 months.',
+                'parameters'  => [
+                    'type'       => 'object',
+                    'properties' => [
+                        'order_id'   => ['type' => 'string', 'description' => 'public_id of the ride to repeat (it becomes ride 1 of the series).'],
+                        'frequency'  => ['type' => 'string', 'enum' => ['weekly', 'biweekly', 'daily', 'monthly'], 'description' => 'weekly (default), biweekly = every 2 weeks, daily, monthly.'],
+                        'duration'   => ['type' => 'string', 'enum' => ['1m', '2m', '3m', '6m', '12m', 'until_date'], 'description' => 'How long the series runs from this ride: 1m..12m months, or until_date.'],
+                        'until_date' => ['type' => 'string', 'description' => 'Only with duration=until_date: last date to include, YYYY-MM-DD (company timezone).'],
+                    ],
+                    'required'   => ['order_id', 'duration'],
+                ],
+            ],
+            [
+                'name'        => 'prepare_cancel_series',
+                'description' => 'PREPARE (does not save) canceling the rest of a Ride Series: every future ride in the same series that is not completed or canceled. Past and completed rides are kept for billing. Shows ONE "Cancel Ride Series" card with the exact count. Pass any ride in the series (e.g. the passenger\'s next upcoming ride from search_orders_by_customer). To cancel a single date only, use prepare_update_order_status with status=canceled instead.',
+                'parameters'  => [
+                    'type'       => 'object',
+                    'properties' => [
+                        'order_id' => ['type' => 'string', 'description' => 'public_id of any ride in the series.'],
+                    ],
+                    'required'   => ['order_id'],
+                ],
+            ],
+            [
                 'name'        => 'prepare_assign_driver',
                 'description' => 'PREPARE (does not save) assigning an active driver/chauffeur to an order. Returns a confirmation card the dispatcher must approve.',
                 'parameters'  => [
@@ -263,6 +288,8 @@ class DispatchTools
                 'prepare_create_order',
                 'prepare_duplicate_ride',
                 'prepare_copy_trip',
+                'prepare_make_series',
+                'prepare_cancel_series',
                 'prepare_assign_driver',
                 'prepare_update_order_status'  => $this->prepare($name, $input),
                 default                        => ['error' => "Unknown tool: {$name}"],
@@ -560,6 +587,8 @@ class DispatchTools
             'prepare_create_order'        => $this->actions->prepareCreateOrder($input),
             'prepare_duplicate_ride'      => $this->actions->prepareCopyTrip($input, 'ride'),
             'prepare_copy_trip'           => $this->actions->prepareCopyTrip($input, 'trip'),
+            'prepare_make_series'         => $this->actions->prepareMakeSeries($input),
+            'prepare_cancel_series'       => $this->actions->prepareCancelSeries($input),
             'prepare_assign_driver'       => $this->actions->prepareAssignDriver($input),
             'prepare_update_order_status' => $this->actions->prepareUpdateOrderStatus($input),
         };
@@ -693,6 +722,13 @@ class DispatchTools
             'luggage_count'    => $this->countFrom($meta, ['luggage_count', 'luggage', 'bags', 'num_bags', 'bag_count', 'suitcases'], $order->notes, ['/LUGGAGE:\s*(\d+)/i', '/BAGS?:\s*(\d+)/i']),
             'driver'           => data_get($order, 'driverAssigned.name'),
         ];
+        if ($seriesId = data_get($order->meta, 'series_id')) {
+            $row['series'] = [
+                'series_id' => $seriesId,
+                'frequency' => data_get($order->meta, 'series_frequency'),
+                'sequence'  => data_get($order->meta, 'series_sequence'),
+            ];
+        }
 
         $this->referenced[$order->public_id] = Arr::only($row, ['public_id', 'pickup_time', 'pickup_time_local', 'pickup_address', 'dropoff_address', 'status', 'passenger_name', 'driver']);
 

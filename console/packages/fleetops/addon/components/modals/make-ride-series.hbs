@@ -1,0 +1,48 @@
+<Modal::Default @modalIsOpened={{@modalIsOpened}} @options={{@options}} @confirm={{@onConfirm}} @decline={{@onDecline}}>
+    <div class="modal-body-container">
+        <div class="grid grid-cols-1 gap-4 text-xs dark:text-gray-100">
+            <p class="text-gray-600 dark:text-gray-300">
+                Repeat <span class="font-semibold">{{@options.order.public_id}}</span> with the same passenger, trip, vehicle, fare, notes and pickup time.
+                New rides start unassigned; flight numbers are not copied.
+            </p>
+
+            <div class="grid grid-cols-2 gap-3">
+                <div class="input-group">
+                    <label for="ride-series-frequency">Repeat</label>
+                    <select id="ride-series-frequency" class="form-select form-input w-full" {{on "change" this.setFrequency}}>
+                        {{#each this.frequencies as |f|}}
+                            <option value={{f.value}} selected={{eq f.value @options.frequency}}>{{f.label}}</option>
+                        {{/each}}
+                    </select>
+                </div>
+                <div class="input-group">
+                    <label for="ride-series-duration">Duration</label>
+                    <select id="ride-series-duration" class="form-select form-input w-full" {{on "change" this.setDuration}}>
+                        {{#each this.durations as |d|}}
+                            <option value={{d.value}} selected={{eq d.value @options.duration}}>{{d.label}}</option>
+                        {{/each}}
+                    </select>
+                </div>
+            </div>
+
+            {{#if this.isUntil}}
+                <div class="input-group">
+                    <label for="ride-series-until">Until</label>
+                    <input id="ride-series-until" type="date" class="form-input w-full" min={{this.minUntilDate}} value={{@options.untilDate}} {{on "change" this.setUntilDate}} />
+                </div>
+            {{/if}}
+
+            <div class="rounded-md border px-3 py-2 {{if this.error 'border-red-300 bg-red-50 text-red-800 dark:border-red-700 dark:bg-red-900/30 dark:text-red-200' 'border-blue-200 bg-blue-50 text-blue-900 dark:border-blue-800 dark:bg-blue-900/30 dark:text-blue-100'}}" role="status" aria-live="polite">
+                {{#if this.isPreviewing}}
+                    <FaIcon @icon="spinner" @spin={{true}} class="mr-1" />Working out dates…
+                {{else if this.error}}
+                    <FaIcon @icon="triangle-exclamation" class="mr-1" />{{this.error}}
+                {{else if this.preview}}
+                    <FaIcon @icon="repeat" class="mr-1" />{{this.preview}}
+                {{/if}}
+            </div>
+
+            <p class="text-gray-500 dark:text-gray-400">One summary text goes to the dispatch team instead of one per ride. Passengers are not texted.</p>
+        </div>
+    </div>
+</Modal::Default>

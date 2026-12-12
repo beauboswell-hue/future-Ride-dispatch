@@ -22,12 +22,18 @@
                     role="menuitem"
                     data-action={{item.id}}
                     disabled={{item.disabled}}
-                    class="dispatch-grid-context-menu-item w-full flex items-center gap-2.5 px-3 py-1.5 text-left transition-colors focus:outline-none
+                    title={{item.title}}
+                    aria-haspopup={{if item.submenu "true"}}
+                    aria-expanded={{if item.submenu (if item.expanded "true" "false")}}
+                    class="dispatch-grid-context-menu-item w-full flex items-center gap-2.5 {{if item.child 'pl-7 pr-3' 'px-3'}} py-1.5 text-left transition-colors focus:outline-none
                         {{if item.disabled 'opacity-40 cursor-not-allowed' (if item.danger 'text-red-300 hover:bg-red-600 hover:text-white focus:bg-red-600 focus:text-white' 'hover:bg-blue-600 hover:text-white focus:bg-blue-600 focus:text-white')}}"
                     {{on "click" (fn this.runItem item)}}
                 >
                     <FaIcon @icon={{item.icon}} @fixedWidth={{true}} class="text-[11px] opacity-80" />
-                    <span>{{item.label}}</span>
+                    <span class="flex-1 truncate">{{item.label}}</span>
+                    {{#if item.submenu}}
+                        <FaIcon @icon={{if item.expanded "chevron-down" "chevron-right"}} class="text-[9px] opacity-60" />
+                    {{/if}}
                 </button>
             {{/if}}
         {{/each}}

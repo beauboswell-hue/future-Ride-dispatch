@@ -4,6 +4,7 @@ namespace App\Services\AiDispatch;
 
 use App\Observers\OrderObserver;
 use App\Services\BookingPlaceResolver;
+use App\Services\RideSeries\RideSeriesService;
 use Carbon\Carbon;
 use Fleetbase\FleetOps\Events\OrderReady;
 use Fleetbase\FleetOps\Flow\Activity;
@@ -255,22 +256,14 @@ class DispatchActions
     protected const COPY_META_PRICE_PATTERN = '/(^|[_-])(quote|quoted|price|fare|rate|amount|currency|gratuity|tip|tolls?|surcharge|discount|total|subtotal)([_-]|$)/i';
 
     /**
-     * PREPARE a new ride (Order) copied from an existing one (same company). Passenger, trip
-     * (pickup, stops, drop-off), vehicle, pax, seats, luggage, notes and any stored fare carry over;
-     * the pickup time is new; no driver unless one is asked for. Fields in $in override the copied
-     * values. $kind only changes the card: 'ride' = "Create Ride" (duplicate a whole ride),
-     * 'trip' = "Copy Trip" (reuse the pickup/drop-off legs).
+     * What a copy of $source carries over: passenger, vehicle, pax, seats, luggage and notes
+     * (fields), the source places and stops, stored fare/quote meta (extra_meta) and the
+     * flight number (reported, never copied). Shared by prepareCopyTrip() and RideSeriesService.
+     *
+     * @return array{fields: array, pickup_place: ?Place, dropoff_place: ?Place, waypoints: \Illuminate\Support\Collection, extra_meta: array, flight: mixed}
      */
-    public function prepareCopyTrip(array $in, string $kind = 'trip'): array
+    public function copySource(Order $source): array
     {
-        if ($denied = $this->denied('create_order')) {
-            return $denied;
-        }
-
-        $source = $this->findOrder((string) ($in['source_order_id'] ?? ''));
-        if (!$source) {
-            return ['ok' => false, 'errors' => ['Source order not found for this company. Use search_orders_by_customer to find it.']];
-        }
         $source->loadMissing(['payload.pickup', 'payload.dropoff', 'payload.waypoints', 'customer']);
 
         $meta = $source->meta;
@@ -307,6 +300,49 @@ class DispatchActions
             'notes'           => $notes,
         ];
 
+        $extraMeta = [];
+        foreach ($meta as $key => $val) {
+            if (!is_string($key) || !(is_scalar($val) || is_array($val))) {
+                continue;
+            }
+            if (in_array($key, self::COPY_META_KEYS, true) || preg_match(self::COPY_META_PRICE_PATTERN, $key)) {
+                $extraMeta[$key] = $val;
+            }
+        }
+
+        return [
+            'fields'        => $copied,
+            'pickup_place'  => $pickupPlace,
+            'dropoff_place' => $dropoffPlace,
+            'waypoints'     => collect(data_get($source, 'payload.waypoints') ?? []),
+            'extra_meta'    => $extraMeta,
+            'flight'        => $pick(['flight_number', 'flight', 'flight_no']),
+        ];
+    }
+
+
+    /**
+     * PREPARE a new ride (Order) copied from an existing one (same company). Passenger, trip
+     * (pickup, stops, drop-off), vehicle, pax, seats, luggage, notes and any stored fare carry over;
+     * the pickup time is new; no driver unless one is asked for. Fields in $in override the copied
+     * values. $kind only changes the card: 'ride' = "Create Ride" (duplicate a whole ride),
+     * 'trip' = "Copy Trip" (reuse the pickup/drop-off legs).
+     */
+    public function prepareCopyTrip(array $in, string $kind = 'trip'): array
+    {
+        if ($denied = $this->denied('create_order')) {
+            return $denied;
+        }
+
+        $source = $this->findOrder((string) ($in['source_order_id'] ?? ''));
+        if (!$source) {
+            return ['ok' => false, 'errors' => ['Source order not found for this company. Use search_orders_by_customer to find it.']];
+        }
+        $src    = $this->copySource($source);
+        $copied = $src['fields'];
+        $pickupPlace  = $src['pickup_place'];
+        $dropoffPlace = $src['dropoff_place'];
+
         // Dispatcher-supplied values win over the copy.
         $merged = $copied;
         foreach (['passenger_name', 'passenger_phone', 'passenger_email', 'pickup_address', 'dropoff_address', 'vehicle_type', 'passenger_count', 'luggage_count', 'child_seats', 'notes', 'flight_number'] as $key) {
@@ -321,7 +357,7 @@ class DispatchActions
         $dropoffChanged = !empty($in['dropoff_address']) && trim((string) $in['dropoff_address']) !== (string) $copied['dropoff_address'];
 
         $copyWarnings = [];
-        if ($flight = $pick(['flight_number', 'flight', 'flight_no'])) {
+        if ($flight = $src['flight']) {
             if (empty($in['flight_number'])) {
                 $copyWarnings[] = "The source trip had flight {$flight}; flight numbers are not copied.";
             }
@@ -339,17 +375,8 @@ class DispatchActions
             $driver = $match['driver'];
         }
 
-        $extraMeta = [];
-        foreach ($meta as $key => $val) {
-            if (!is_string($key) || !(is_scalar($val) || is_array($val))) {
-                continue;
-            }
-            if (in_array($key, self::COPY_META_KEYS, true) || preg_match(self::COPY_META_PRICE_PATTERN, $key)) {
-                $extraMeta[$key] = $val;
-            }
-        }
-
-        $waypoints = collect(data_get($source, 'payload.waypoints') ?? []);
+        $extraMeta = $src['extra_meta'];
+        $waypoints = $src['waypoints'];
 
         return $this->prepareCreateOrder($merged, [
             'source'               => $source,
@@ -468,6 +495,104 @@ class DispatchActions
         ], $warnings);
     }
 
+    /**
+     * PREPARE turning an existing ride into a repeating Ride Series (one card for the whole batch).
+     */
+    public function prepareMakeSeries(array $in): array
+    {
+        if ($denied = $this->denied('create_order')) {
+            return $denied;
+        }
+        $series = $this->seriesService();
+        $source = $series->findOrder((string) ($in['order_id'] ?? ''));
+        if (!$source) {
+            return ['ok' => false, 'errors' => ['Ride not found for this company. Use search_orders_by_customer to find it.']];
+        }
+
+        $frequency = Str::lower(trim((string) ($in['frequency'] ?? 'weekly'))) ?: 'weekly';
+        $frequency = ['every_2_weeks' => 'biweekly', 'every 2 weeks' => 'biweekly', 'fortnightly' => 'biweekly', 'bi-weekly' => 'biweekly'][$frequency] ?? $frequency;
+        $duration  = Str::lower(trim((string) ($in['duration'] ?? '')));
+        $until     = $in['until_date'] ?? null;
+        if ($duration === '' && $until) {
+            $duration = 'until_date';
+        }
+
+        $plan = $series->plan($source, $frequency, $duration, $until);
+        if (!$plan['ok']) {
+            return ['ok' => false, 'errors' => $plan['errors'], 'hint' => 'frequency: weekly|biweekly|daily|monthly; duration: 1m|2m|3m|6m|12m or until_date with until_date=YYYY-MM-DD.'];
+        }
+
+        $passenger = data_get($source->meta, 'passenger_name') ?: data_get($source, 'customer.name') ?: '—';
+        $fields    = [
+            ['label' => 'Ride', 'value' => $source->public_id],
+            ['label' => 'Passenger', 'value' => $passenger],
+            ['label' => 'Repeat', 'value' => RideSeriesService::FREQUENCIES[$frequency]],
+            ['label' => 'New rides', 'value' => $plan['count']],
+            ['label' => 'Dates', 'value' => $plan['dates'][0]->format('D M j, Y') . ' → ' . end($plan['dates'])->format('D M j, Y')],
+            ['label' => 'Pickup time', 'value' => $plan['dates'][0]->format('g:i A T')],
+        ];
+
+        return $this->storePending('make_series', [
+            'order_uuid' => $source->uuid,
+            'frequency'  => $frequency,
+            'duration'   => $duration,
+            'until_date' => $until,
+            'count'      => $plan['count'],
+        ], [
+            'title'   => 'Make Ride Series',
+            'summary' => $plan['preview'] . " (copies of {$source->public_id}).",
+            'fields'  => $fields,
+            'effects' => [
+                "Creates {$plan['count']} rides copied from {$source->public_id} (driver unassigned, flight numbers not copied)",
+                'Sends ONE summary SMS to the dispatch team (no per-ride SMS)',
+            ],
+            'date'    => $plan['first'],
+        ], []);
+    }
+
+    /**
+     * PREPARE canceling the rest of a ride's series (future, still-open rides only).
+     */
+    public function prepareCancelSeries(array $in): array
+    {
+        if ($denied = $this->denied('status:canceled')) {
+            return $denied;
+        }
+        $series = $this->seriesService();
+        $order  = $series->findOrder((string) ($in['order_id'] ?? ''));
+        if (!$order) {
+            return ['ok' => false, 'errors' => ['Ride not found for this company. Use search_orders_by_customer to find it.']];
+        }
+        $info = $series->info($order);
+        if (!$info['in_series']) {
+            return ['ok' => false, 'errors' => ["{$order->public_id} is not part of a ride series."]];
+        }
+        if ($info['future_count'] === 0) {
+            return ['ok' => false, 'errors' => ['This series has no future rides left to cancel.']];
+        }
+
+        $passenger = data_get($order->meta, 'passenger_name') ?: data_get($order, 'customer.name') ?: '—';
+        $n         = $info['future_count'];
+
+        return $this->storePending('cancel_series', ['order_uuid' => $order->uuid, 'count' => $n], [
+            'title'   => 'Cancel Ride Series',
+            'summary' => "Cancel {$n} future " . Str::plural('ride', $n) . " in {$passenger}'s " . Str::lower((string) $info['frequency_label']) . ' series. Past and completed rides are kept.',
+            'fields'  => [
+                ['label' => 'Passenger', 'value' => $passenger],
+                ['label' => 'Series', 'value' => "{$info['frequency_label']}, {$info['total']} rides"],
+                ['label' => 'Future rides to cancel', 'value' => $n],
+                ['label' => 'Completed (kept)', 'value' => $info['completed_count']],
+            ],
+            'effects' => ['Cancels each future ride (status → canceled)', 'Sends ONE summary SMS to the dispatch team'],
+            'date'    => null,
+        ], []);
+    }
+
+    protected function seriesService(): RideSeriesService
+    {
+        return new RideSeriesService($this->companyUuid, $this->userUuid, $this->timezone);
+    }
+
     // ================================================================ execute
 
     /**
@@ -507,6 +632,8 @@ class DispatchActions
                 'create_order'        => $this->executeCreateOrder($pending['params']),
                 'assign_driver'       => $this->executeAssignDriver($pending['params']),
                 'update_order_status' => $this->executeUpdateStatus($pending['params']),
+                'make_series'         => $this->executeMakeSeries($pending['params']),
+                'cancel_series'       => $this->executeCancelSeries($pending['params']),
                 default               => throw new AssistantException('Unknown action type.', 422),
             };
 
@@ -544,6 +671,41 @@ class DispatchActions
             if (!$driver) {
                 throw new AssistantException('That driver is no longer available. Ask the assistant to prepare the copy again.', 409);
             }
+        }
+
+        $order = $this->createRide($p, $orderConfig);
+
+        $message = "Created ride {$order->public_id}" . (!empty($p['source_order_public_id']) ? " (copy of {$p['source_order_public_id']})" : '') . '.';
+        if ($driver) {
+            try {
+                if ($driver->vehicle_uuid && !$order->vehicle_assigned_uuid) {
+                    $order->vehicle_assigned_uuid = $driver->vehicle_uuid;
+                }
+                $order->assignDriver($driver); // same as executeAssignDriver
+                $message .= " Assigned {$driver->name}.";
+            } catch (\Throwable $e) {
+                Log::warning('[ai-dispatch] driver assignment after copy failed', ['order' => $order->public_id, 'error' => $e->getMessage()]);
+                $message .= " The ride was created, but assigning {$driver->name} failed; assign the driver manually.";
+            }
+        }
+
+        return [
+            'message'         => $message,
+            'order_public_id' => $order->public_id,
+            'date'            => $this->localTime($order->scheduled_at)?->toDateString(),
+        ];
+    }
+
+    /**
+     * Create one ride from validated params: places (cloned from the source when given), payload,
+     * stops, customer and meta, then Order::create (fires OrderObserver::created). Used by
+     * executeCreateOrder() and RideSeriesService. Optional $p keys: extra_meta, created_via.
+     */
+    public function createRide(array $p, ?OrderConfig $orderConfig = null): Order
+    {
+        $orderConfig ??= OrderConfig::resolveFromIdentifier(['transport']);
+        if (!$orderConfig) {
+            throw new AssistantException('No transport order type is configured for this company.', 422);
         }
 
         $order = DB::transaction(function () use ($p, $orderConfig) {
@@ -588,7 +750,7 @@ class DispatchActions
                 'flight_number'     => $p['flight_number'],
                 'notes'             => $p['notes'],
                 'copied_from'       => $p['source_order_public_id'] ?? null,
-                'created_via'       => 'ai_dispatch_assistant',
+                'created_via'       => $p['created_via'] ?? 'ai_dispatch_assistant',
             ]), fn ($v) => $v !== null && $v !== '');
 
             $input = [
@@ -616,25 +778,35 @@ class DispatchActions
             event(new OrderReady($order));
         })->afterCommit();
 
-        $message = "Created ride {$order->public_id}" . (!empty($p['source_order_public_id']) ? " (copy of {$p['source_order_public_id']})" : '') . '.';
-        if ($driver) {
-            try {
-                if ($driver->vehicle_uuid && !$order->vehicle_assigned_uuid) {
-                    $order->vehicle_assigned_uuid = $driver->vehicle_uuid;
-                }
-                $order->assignDriver($driver); // same as executeAssignDriver
-                $message .= " Assigned {$driver->name}.";
-            } catch (\Throwable $e) {
-                Log::warning('[ai-dispatch] driver assignment after copy failed', ['order' => $order->public_id, 'error' => $e->getMessage()]);
-                $message .= " The ride was created, but assigning {$driver->name} failed; assign the driver manually.";
-            }
+        return $order;
+    }
+
+    protected function executeMakeSeries(array $p): array
+    {
+        if ($denied = $this->denied('create_order')) {
+            throw new AssistantException($denied['errors'][0], 403);
+        }
+        $source = $this->orderByUuid($p['order_uuid']);
+        $result = $this->seriesService()->makeSeries($source, $p['frequency'], $p['duration'], $p['until_date'] ?? null);
+        if (empty($result['ok'])) {
+            throw new AssistantException($result['errors'][0] ?? 'Could not create the series.', 422);
         }
 
-        return [
-            'message'         => $message,
-            'order_public_id' => $order->public_id,
-            'date'            => $this->localTime($order->scheduled_at)?->toDateString(),
-        ];
+        return ['message' => $result['message'], 'order_public_id' => $result['order_public_ids'][0] ?? null, 'date' => $result['date']];
+    }
+
+    protected function executeCancelSeries(array $p): array
+    {
+        if ($denied = $this->denied('status:canceled')) {
+            throw new AssistantException($denied['errors'][0], 403);
+        }
+        $order  = $this->orderByUuid($p['order_uuid']);
+        $result = $this->seriesService()->cancelSeries($order);
+        if (($result['status'] ?? '') === 'invalid') {
+            throw new AssistantException($result['errors'][0] ?? 'Could not cancel the series.', 422);
+        }
+
+        return ['message' => $result['message'], 'order_public_id' => null, 'date' => null];
     }
 
     protected function executeAssignDriver(array $p): array

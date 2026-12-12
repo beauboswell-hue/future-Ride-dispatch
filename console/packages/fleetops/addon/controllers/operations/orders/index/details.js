@@ -3,6 +3,7 @@ import { tracked } from '@glimmer/tracking';
 import { inject as service } from '@ember/service';
 import { isArray } from '@ember/array';
 import { task } from 'ember-concurrency';
+import { seriesOf } from '../../../../services/ride-series';
 import { colorForId, routeColorForStatus, routeStyleForStatus } from '../../../../utils/route-colors';
 import { buildRoutePointMarkerPresentation, buildRoutePointsFromPayload } from '../../../../utils/route-visualization';
 
@@ -10,6 +11,7 @@ export default class OperationsOrdersIndexDetailsController extends Controller {
     @controller('operations.orders.index') index;
     @service('universe/menu-service') menuService;
     @service orderActions;
+    @service rideSeries;
     @service orderSocketEvents;
     @service mapManager;
     @service leafletLayerVisibilityManager;
@@ -126,6 +128,32 @@ export default class OperationsOrdersIndexDetailsController extends Controller {
                         icon: 'table',
                         fn: () => this.orderActions.viewMetadata(this.model),
                     },
+                    {
+                        separator: true,
+                    },
+                    // Ride Series
+                    {
+                        text: 'Ride Series: Make Series…',
+                        icon: 'repeat',
+                        disabled: !this.rideSeries.canMakeSeries(this.model),
+                        fn: () => this.rideSeries.makeSeries(this.model, { onDone: () => this.refresh.perform() }),
+                    },
+                    seriesOf(this.model)
+                        ? {
+                              text: 'Ride Series: Cancel Series…',
+                              icon: 'ban',
+                              class: 'text-danger',
+                              fn: () => this.rideSeries.cancelSeries(this.model, { onDone: () => this.refresh.perform() }),
+                          }
+                        : null,
+                    seriesOf(this.model)
+                        ? {
+                              text: 'Ride Series: Skip This Ride',
+                              icon: 'forward',
+                              disabled: !this.rideSeries.canSkip(this.model),
+                              fn: () => this.rideSeries.skip(this.model, { onDone: () => this.refresh.perform() }),
+                          }
+                        : null,
                     {
                         separator: true,
                     },
