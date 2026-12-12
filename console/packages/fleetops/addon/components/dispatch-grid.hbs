@@ -9,7 +9,7 @@
                 <div class="flex items-center space-x-2">
                     <h2 class="text-base font-bold text-gray-900 tracking-wide">Dispatch Grid</h2>
                     <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200">
-                        {{this.gridRows.length}} Orders
+                        {{this.gridRows.length}} {{if (eq this.gridRows.length 1) "Ride" "Rides"}}
                     </span>
                 </div>
                 <p class="text-xs text-gray-500">Live operational manifest &amp; dispatch status matrix</p>

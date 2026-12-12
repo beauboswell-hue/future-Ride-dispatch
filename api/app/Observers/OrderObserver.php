@@ -115,6 +115,8 @@ class OrderObserver
      */
     public function created(Order $order): void
     {
+        $this->relabelCreatedActivity($order);
+
         try {
             WebBookingNoteFormatter::formatAndSave($order);
         } catch (\Throwable $e) {
@@ -142,6 +144,24 @@ class OrderObserver
 
         // 2. Customer Booking Confirmation
         $this->sendCustomerConfirmation($order);
+    }
+
+    /**
+     * Fleet-Ops' HasTrackingNumber listener (which runs before this observer) logs the first
+     * activity as Str::title("{type} created") = "Order Created" / "New order created.".
+     * Relabel that one row in ride terminology; the code stays "created" so the flow is unchanged.
+     */
+    protected function relabelCreatedActivity(Order $order): void
+    {
+        try {
+            DB::table('tracking_statuses')
+                ->whereIn('tracking_number_uuid', DB::table('tracking_numbers')->select('uuid')->where('owner_uuid', $order->uuid))
+                ->where('code', 'created')
+                ->where('status', 'Order Created')
+                ->update(['status' => 'Ride Created', 'details' => 'New ride created.']);
+        } catch (\Throwable $e) {
+            Log::warning('Failed to relabel created activity: ' . $e->getMessage(), ['order_id' => $order->public_id ?? $order->uuid]);
+        }
     }
 
     /**
