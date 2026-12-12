@@ -149,7 +149,8 @@ class OrderObserver
     /**
      * Fleet-Ops' HasTrackingNumber listener (which runs before this observer) logs the first
      * activity as Str::title("{type} created") = "Order Created" / "New order created.".
-     * Relabel that one row in ride terminology; the code stays "created" so the flow is unchanged.
+     * Relabel that one row as "Ride Created" / "Ride booked."; the code stays "created" so the
+     * flow is unchanged. Existing rows were backfilled the same way on 2026-12-12.
      */
     protected function relabelCreatedActivity(Order $order): void
     {
@@ -158,7 +159,7 @@ class OrderObserver
                 ->whereIn('tracking_number_uuid', DB::table('tracking_numbers')->select('uuid')->where('owner_uuid', $order->uuid))
                 ->where('code', 'created')
                 ->where('status', 'Order Created')
-                ->update(['status' => 'Ride Created', 'details' => 'New ride created.']);
+                ->update(['status' => 'Ride Created', 'details' => 'Ride booked.']);
         } catch (\Throwable $e) {
             Log::warning('Failed to relabel created activity: ' . $e->getMessage(), ['order_id' => $order->public_id ?? $order->uuid]);
         }
