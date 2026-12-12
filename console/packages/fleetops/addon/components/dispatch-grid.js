@@ -67,6 +67,25 @@ function extractDateString(raw) {
     return null;
 }
 
+const SHORT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/** "Dec 16" from native getters (the console's Intl polyfill renders UTC, so no toLocaleDateString here). */
+function extractShortDate(raw) {
+    if (!raw) return null;
+    let d = null;
+    if (raw instanceof Date) {
+        d = isNaN(raw.getTime()) ? null : raw;
+    } else if (typeof raw === 'string') {
+        const trimmed = raw.trim();
+        if (trimmed.startsWith('0000-00-00')) return null;
+        const parsed = new Date(trimmed.includes(' ') ? trimmed.replace(' ', 'T') : trimmed);
+        d = isNaN(parsed.getTime()) ? null : parsed;
+    }
+    if (!d) return null;
+    const year = d.getFullYear() !== new Date().getFullYear() ? ` ${d.getFullYear()}` : '';
+    return `${SHORT_MONTHS[d.getMonth()]} ${d.getDate()}${year}`;
+}
+
 function extractTime(raw) {
     if (!raw) return null;
     let d = null;
@@ -223,16 +242,16 @@ export default class DispatchGridComponent extends Component {
         return extractDateString(created);
     }
 
+    /** Time only for a single day; "Dec 16 · 07:10 PM" under All dates, where rows span many days. */
     formatPickupTime(order) {
         if (!order) return '--:--';
         const scheduled = order.scheduled_at || order.scheduledAt;
-        const scheduledTime = extractTime(scheduled);
-        if (scheduledTime) {
-            return scheduledTime;
-        }
         const created = order.created_at || order.createdAt;
-        const createdTime = extractTime(created);
-        return createdTime || '--:--';
+        const source = extractTime(scheduled) ? scheduled : created;
+        const time = extractTime(source);
+        if (!time) return '--:--';
+        const date = this.isAllDates ? extractShortDate(source) : null;
+        return date ? `${date} · ${time}` : time;
     }
 
     get dateFilteredOrders() {

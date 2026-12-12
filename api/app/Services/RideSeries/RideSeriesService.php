@@ -92,7 +92,8 @@ class RideSeriesService
         if ($existing = self::seriesMeta($source)['series_id']) {
             $errors[] = "{$source->public_id} is already part of a ride series. Cancel that series first to start a new one.";
         }
-        if (!$source->scheduled_at) {
+        [$seed, $seedSource] = $this->seedTime($source);
+        if (!$seed) {
             $errors[] = "{$source->public_id} has no pickup time to repeat.";
         }
         if ($errors) {
@@ -101,7 +102,6 @@ class RideSeriesService
 
         // A seed ride in the past keeps its local time of day and weekday (day of month for monthly),
         // but the series is anchored to the next such occurrence after now, not counted from the old date.
-        $seed      = Carbon::parse($source->scheduled_at)->setTimezone($this->timezone);
         $notBefore = Carbon::now($this->timezone)->addMinutes(15);
         $anchored  = $seed->lte($notBefore);
         $start     = $anchored ? $this->nextOccurrenceAfter($seed, $frequency, $notBefore) : $seed;
@@ -139,6 +139,13 @@ class RideSeriesService
         if (!$dates) {
             return ['ok' => false, 'errors' => ['That range has no future dates to book. Choose a longer duration.']];
         }
+        // Never book two rides of one series at the same instant, or any in the past.
+        $stamps = array_map(fn (Carbon $d) => $d->getTimestamp(), $dates);
+        if (count(array_unique($stamps)) !== count($stamps) || min($stamps) <= $notBefore->getTimestamp()) {
+            Log::error('[ride-series] plan produced duplicate or past times', ['source' => $source->public_id, 'seed' => (string) $seed, 'dates' => array_map('strval', $dates)]);
+
+            return ['ok' => false, 'errors' => ["Could not work out distinct future pickup times from {$source->public_id}. Check its pickup time."]];
+        }
         if (count($dates) > self::MAX_RIDES) {
             return ['ok' => false, 'errors' => ['That would create ' . count($dates) . ' rides; the limit is ' . self::MAX_RIDES . ' per series. Choose a shorter duration.']];
         }
@@ -152,12 +159,84 @@ class RideSeriesService
             'last'    => end($dates)->toDateString(),
             'anchored'    => $anchored,
             'seed_date'   => $seed->toDateString(),
+            'seed_source' => $seedSource,
             'anchor_note' => $anchored
-                ? 'This ride (' . $seed->format('D M j, Y') . ') is in the past, so the series starts '
+                ? $this->seedLabel($seed, $seedSource) . ', so the series starts '
                     . ($frequency === 'daily' ? 'at the next ' . $start->format('g:i A') . ' pickup' : 'on the next ' . $this->cadenceDay($start, $frequency) . ' at ' . $start->format('g:i A'))
                     . ' (' . $start->format('D M j') . ').'
                 : null,
         ];
+    }
+
+    /**
+     * The seed ride's pickup time in the company timezone, and where it came from: 'scheduled_at',
+     * 'scheduled_at_repaired' (a two-digit-year typo such as 0026-12-10 read as 2026-12-10),
+     * 'meta' (a booking-form pickup field) or 'created_at'. [null, null] when nothing usable exists.
+     *
+     * Years before 2000 are never used as-is: they resolve to pre-1883 local-mean-time offsets
+     * (America/New_York is UTC-4:56:02), which gave order_edyyzwikly's series a bogus time of day.
+     *
+     * @return array{0: ?Carbon, 1: ?string}
+     */
+    public function seedTime(Order $source): array
+    {
+        $parse = function ($value): ?Carbon {
+            if ($value === null || $value === '' || (is_string($value) && str_starts_with(trim($value), '0000-00-00'))) {
+                return null;
+            }
+            try {
+                // Stored values are UTC wall-clock; read the raw string so year 0026 is not shifted by LMT.
+                $raw = $value instanceof \DateTimeInterface ? $value->format('Y-m-d H:i:s') : trim((string) $value);
+
+                return Carbon::parse($raw, 'UTC');
+            } catch (\Throwable $e) {
+                return null;
+            }
+        };
+        $plausible = fn (?Carbon $c) => $c && $c->year >= 2000 && $c->lte(Carbon::now()->addYears(3));
+        $local     = fn (Carbon $c) => $c->copy()->setTimezone($this->timezone);
+
+        $scheduled = $parse($source->getAttributes()['scheduled_at'] ?? null);
+        if ($plausible($scheduled)) {
+            return [$local($scheduled), 'scheduled_at'];
+        }
+        if ($scheduled && $scheduled->year < 100) {
+            $repaired = $scheduled->copy()->setDate($scheduled->year + 2000, $scheduled->month, $scheduled->day);
+            if ($plausible($repaired)) {
+                return [$local($repaired), 'scheduled_at_repaired'];
+            }
+        }
+
+        $meta = $source->meta;
+        $meta = is_array($meta) ? $meta : (json_decode(json_encode($meta), true) ?: []);
+        foreach (['pickup_datetime', 'pickup_at', 'pickup_date_time', 'scheduled_at'] as $key) {
+            if (!empty($meta[$key]) && is_string($meta[$key])) {
+                try {
+                    $c = Carbon::parse($meta[$key], $this->timezone); // form values are local wall-clock
+                    if ($plausible($c)) {
+                        return [$c->setTimezone($this->timezone), 'meta'];
+                    }
+                } catch (\Throwable $e) {
+                }
+            }
+        }
+
+        $created = $parse($source->getAttributes()['created_at'] ?? null);
+        if ($plausible($created)) {
+            return [$local($created), 'created_at'];
+        }
+
+        return [null, null];
+    }
+
+    protected function seedLabel(Carbon $seed, ?string $seedSource): string
+    {
+        return match ($seedSource) {
+            'scheduled_at_repaired' => 'This ride\'s pickup year looks mistyped; read as ' . $seed->format('D M j, Y g:i A') . ', which is in the past',
+            'meta'                  => 'This ride has no pickup time; using its booked time (' . $seed->format('D M j, Y g:i A') . '), which is in the past',
+            'created_at'            => 'This ride has no pickup time; using when it was created (' . $seed->format('D M j, Y g:i A') . ')',
+            default                 => 'This ride (' . $seed->format('D M j, Y') . ') is in the past',
+        };
     }
 
     /**
