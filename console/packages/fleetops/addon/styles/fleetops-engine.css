@@ -5493,7 +5493,10 @@ body[data-theme='dark'] .ai-dispatch-drawer,
     border-radius: 0.5rem;
     background: var(--ai-bg);
     color: var(--ai-text);
-    max-height: 8rem;
+    min-height: 2.1rem;
+    max-height: 180px;
+    overflow-y: hidden;
+    display: block;
 }
 .ai-dispatch-input:focus { outline: none; border-color: var(--ai-accent); box-shadow: 0 0 0 1px var(--ai-accent); }
 .ai-dispatch-send {
@@ -5694,9 +5697,14 @@ body[data-theme='dark'] .ai-dispatch-drawer,
     .ai-dispatch-suggestion { min-height: 2.75rem; font-size: 0.85rem; }
     .ai-dispatch-drawer__composer {
         padding: 0.6rem 0.75rem calc(0.6rem + env(safe-area-inset-bottom));
-        align-items: center;
+        align-items: flex-end;
     }
-    .ai-dispatch-input { font-size: 16px; /* stops iOS zooming on focus */ }
+    .ai-dispatch-input {
+        font-size: 16px; /* stops iOS zooming on focus */
+        min-height: 2.9rem;
+        padding-top: 0.7rem;
+        padding-bottom: 0.7rem;
+    }
     .ai-dispatch-mic,
     .ai-dispatch-send { width: 2.9rem; height: 2.9rem; font-size: 1.05rem; }
     .ai-dispatch-autosend { font-size: 0.65rem; padding: 0.15rem 0.4rem; }

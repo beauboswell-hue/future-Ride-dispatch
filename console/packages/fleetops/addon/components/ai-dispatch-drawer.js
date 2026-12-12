@@ -4,6 +4,8 @@ import { inject as service } from '@ember/service';
 import { action } from '@ember/object';
 import { htmlSafe } from '@ember/template';
 
+const INPUT_MAX_HEIGHT = 180; // px; composer textarea stops growing here and scrolls
+
 const ORDER_ID_PATTERN = /\border_[A-Za-z0-9]{6,}\b/g;
 const MAX_HISTORY_TURNS = 16;
 const LISTEN_MAX_MS = 15000; // hard stop so iOS never leaves the mic hanging
@@ -332,6 +334,7 @@ export default class AiDispatchDrawerComponent extends Component {
     @action
     registerInput(el) {
         this.inputEl = el;
+        this.autoResizeInput();
         // Don't pop the keyboard open on phones; focus only with a real pointer.
         if (window.matchMedia?.('(pointer: fine)').matches) {
             el.focus();
@@ -349,6 +352,26 @@ export default class AiDispatchDrawerComponent extends Component {
     @action
     updateDraft(event) {
         this.draft = event.target.value;
+        this.autoResizeInput();
+    }
+
+    // Chat-style composer: grow with the text up to INPUT_MAX_HEIGHT, then scroll.
+    // Also runs via {{did-update}} whenever draft changes in code (voice, send reset).
+    @action
+    autoResizeInput() {
+        const el = this.inputEl;
+        if (!el) return;
+        el.style.height = 'auto';
+        const border = el.offsetHeight - el.clientHeight;
+        const full = el.scrollHeight + border;
+        el.style.height = `${Math.min(full, INPUT_MAX_HEIGHT)}px`;
+        el.style.overflowY = full > INPUT_MAX_HEIGHT ? 'auto' : 'hidden';
+    }
+
+    @action
+    onInputPaste() {
+        // The pasted text lands after this event; measure on the next frame.
+        requestAnimationFrame(() => this.autoResizeInput());
     }
 
     @action

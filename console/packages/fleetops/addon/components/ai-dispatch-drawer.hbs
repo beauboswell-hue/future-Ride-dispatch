@@ -204,13 +204,15 @@
         {{/if}}
         <textarea
             class="ai-dispatch-input"
-            rows="2"
+            rows="1"
             placeholder={{this.inputPlaceholder}}
             aria-label="Message the dispatch assistant"
             value={{this.draft}}
             disabled={{this.inputDisabled}}
             {{did-insert this.registerInput}}
+            {{did-update this.autoResizeInput this.draft}}
             {{on "input" this.updateDraft}}
+            {{on "paste" this.onInputPaste}}
             {{on "keydown" this.onInputKeydown}}
         ></textarea>
         <button type="submit" class="ai-dispatch-send" disabled={{not this.canSend}} aria-label="Send">
