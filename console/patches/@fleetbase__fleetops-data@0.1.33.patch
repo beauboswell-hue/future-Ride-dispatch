@@ -1,8 +1,17 @@
 diff --git a/addon/models/order.js b/addon/models/order.js
-index a444b72..b23cf53 100644
+index a444b72a48ba0d7b64312b43609f52af57bc8e77..609d4aa0b4cf08cb6792c0ce405b2fcd4e029ba2 100644
 --- a/addon/models/order.js
 +++ b/addon/models/order.js
-@@ -179,6 +179,180 @@ export default class OrderModel extends Model {
+@@ -13,6 +13,8 @@ export default class OrderModel extends Model {
+     /** @ids */
+     @attr('string') public_id;
+     @attr('string') internal_id;
++    /** Numeric orders.id from internal API responses (Dispatch Grid tie-breaker). Read-only; never sent back. */
++    @attr('number') row_id;
+     @attr('string') company_uuid;
+     @attr('string') transaction_uuid;
+     @attr('string') customer_uuid;
+@@ -179,6 +181,180 @@ export default class OrderModel extends Model {
          return 'None';
      }
  
@@ -183,3 +192,33 @@ index a444b72..b23cf53 100644
      @computed('public_id', 'scheduledAtTime') get eventTitle() {
          return `${this.scheduledAtTime} - ${this.public_id}`;
      }
+diff --git a/addon/serializers/order.js b/addon/serializers/order.js
+index d8f41f29254a3d00ac69d26b386f183e93ed8fb0..5193735ebbde5b2e76aedcb58771ee828b6f8b65 100644
+--- a/addon/serializers/order.js
++++ b/addon/serializers/order.js
+@@ -27,6 +27,17 @@ export default class OrderSerializer extends ApplicationSerializer.extend(Embedd
+         };
+     }
+ 
++    /**
++     * The internal API sends the numeric orders.id as `id`, but records are keyed by `uuid`, so it
++     * would be dropped. Keep it as `row_id` for deterministic sorting (e.g. the Dispatch Grid).
++     */
++    normalize(model, hash, prop) {
++        if (hash && hash.uuid && hash.row_id == null && /^\d+$/.test(String(hash.id ?? ''))) {
++            hash.row_id = Number(hash.id);
++        }
++        return super.normalize(model, hash, prop);
++    }
++
+     /**
+      * Serialize the record and remove unwanted attributes.
+      *
+@@ -55,6 +66,7 @@ export default class OrderSerializer extends ApplicationSerializer.extend(Embedd
+             'created_by_name',
+             'updated_by_name',
+             'purchase_rate_id',
++            'row_id',
+         ];
+ 
+         unshiftAttributes.forEach((attr) => {

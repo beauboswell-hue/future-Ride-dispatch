@@ -1,5 +1,6 @@
 import Route from '@ember/routing/route';
 import { inject as service } from '@ember/service';
+import dispatchGridQuery from '../../utils/dispatch-grid-query';
 
 export default class OperationsDispatchGridRoute extends Route {
     @service store;
@@ -24,9 +25,7 @@ export default class OperationsDispatchGridRoute extends Route {
     }
 
     model(params) {
-        return this.store.query('order', {
-            sort: '-created_at',
-            ...params,
-        });
+        // Chronological by pickup time (sort=pickup_time); an explicit ?sort= still wins.
+        return this.store.query('order', params.sort ? params : dispatchGridQuery(params));
     }
 }

@@ -67,6 +67,38 @@ function extractDateString(raw) {
     return null;
 }
 
+/** Epoch ms of a Date or API datetime string; null when missing/invalid. */
+function toTimestamp(raw) {
+    if (!raw) return null;
+    if (raw instanceof Date) return isNaN(raw.getTime()) ? null : raw.getTime();
+    const trimmed = String(raw).trim();
+    if (!trimmed || trimmed.startsWith('0000-00-00')) return null;
+    const t = new Date(trimmed.includes(' ') && !trimmed.includes('T') ? trimmed.replace(' ', 'T') : trimmed).getTime();
+    return isNaN(t) ? null : t;
+}
+
+/**
+ * Chronological ride order, matching the API's sort=pickup_time:
+ * COALESCE(scheduled_at, created_at) ASC, then numeric orders.id (row_id) ASC; rides with no time last.
+ * public_id breaks any remaining tie (e.g. a socket-pushed record without row_id) so order never flickers.
+ */
+export function comparePickupTime(a, b) {
+    const ta = toTimestamp(a?.scheduled_at || a?.scheduledAt) ?? toTimestamp(a?.created_at || a?.createdAt);
+    const tb = toTimestamp(b?.scheduled_at || b?.scheduledAt) ?? toTimestamp(b?.created_at || b?.createdAt);
+    if (ta !== tb) {
+        if (ta === null) return 1;
+        if (tb === null) return -1;
+        return ta - tb;
+    }
+    const ia = Number(a?.row_id);
+    const ib = Number(b?.row_id);
+    const hasA = Number.isFinite(ia) && a?.row_id != null;
+    const hasB = Number.isFinite(ib) && b?.row_id != null;
+    if (hasA && hasB && ia !== ib) return ia - ib;
+    if (hasA !== hasB) return hasA ? -1 : 1;
+    return String(a?.public_id || '').localeCompare(String(b?.public_id || ''));
+}
+
 const SHORT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 /** "Dec 16" from native getters (the console's Intl polyfill renders UTC, so no toLocaleDateString here). */
@@ -254,21 +286,12 @@ export default class DispatchGridComponent extends Component {
         return date ? `${date} · ${time}` : time;
     }
 
+    /** Rows for the active date (or all dates), always in chronological pickup order. */
     get dateFilteredOrders() {
         const orders = this.orders;
-        if (this.isAllDates) {
-            return orders;
-        }
         const targetDate = this.activeDate;
-        const filtered = orders.filter((order) => {
-            const orderDate = this.getOrderDateString(order);
-            return orderDate === targetDate;
-        });
-        return [...filtered].sort((a, b) => {
-            const timeA = new Date(a.scheduled_at || a.scheduledAt || a.created_at || a.createdAt || 0).getTime();
-            const timeB = new Date(b.scheduled_at || b.scheduledAt || b.created_at || b.createdAt || 0).getTime();
-            return timeA - timeB;
-        });
+        const list = this.isAllDates ? [...orders] : orders.filter((order) => this.getOrderDateString(order) === targetDate);
+        return list.sort(comparePickupTime);
     }
 
     get statusCounts() {

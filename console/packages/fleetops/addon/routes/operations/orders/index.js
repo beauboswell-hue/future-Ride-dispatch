@@ -1,5 +1,6 @@
 import Route from '@ember/routing/route';
 import { inject as service } from '@ember/service';
+import dispatchGridQuery, { wantsDispatchGridQuery } from '../../../utils/dispatch-grid-query';
 
 export default class OperationsOrdersIndexRoute extends Route {
     @service store;
@@ -28,7 +29,8 @@ export default class OperationsOrdersIndexRoute extends Route {
         after: { refreshModel: true },
         before: { refreshModel: true },
         type: { refreshModel: true },
-        layout: { refreshModel: false },
+        // The grid loads a chronological (pickup-time) list; Table/Board/Map load a -created_at page.
+        layout: { refreshModel: true },
         date: { refreshModel: false },
     };
 
@@ -36,6 +38,6 @@ export default class OperationsOrdersIndexRoute extends Route {
         // `layout` and `date` are client-side view state for the console, not API filters.
         // eslint-disable-next-line no-unused-vars
         const { layout, date, ...query } = params;
-        return this.store.query('order', query);
+        return this.store.query('order', wantsDispatchGridQuery(params) ? dispatchGridQuery(query) : query);
     }
 }
