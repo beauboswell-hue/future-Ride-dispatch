@@ -12,15 +12,32 @@ use Illuminate\Support\Facades\Log;
 class OrderObserver
 {
     /**
-     * Internal dispatch alert recipients.
+     * Internal dispatch alert recipients, from DISPATCH_ALERT_PHONES: "+1XXXXXXXXXX:Name,+1YYYYYYYYYY:Name".
+     * Kept out of the (public, AGPL) repo. The queue and scheduler containers have no .env, so the
+     * variable must also be in their `environment:` in docker-compose.override.yml.
      *
-     * @var array<string, string>
+     * @return array<string, string> E.164 phone => name
      */
-    public const DISPATCH_RECIPIENTS = [
-        '+12394652364' => 'Beau Boswell',
-        '+18088407370' => 'Tom Brennan',
-        '+12013140394' => 'Mike Patel',
-    ];
+    public static function dispatchRecipients(): array
+    {
+        $raw = (string) (config('services.dispatch.alert_phones') ?? env('DISPATCH_ALERT_PHONES', ''));
+        $out = [];
+        foreach (explode(',', $raw) as $entry) {
+            [$phone, $name] = array_pad(array_map('trim', explode(':', $entry, 2)), 2, '');
+            $digits = preg_replace('/\D+/', '', $phone);
+            if (strlen($digits) === 10) {
+                $digits = '1' . $digits;
+            }
+            if (strlen($digits) >= 11 && strlen($digits) <= 15) {
+                $out['+' . $digits] = $name !== '' ? $name : 'Dispatch';
+            }
+        }
+        if (!$out) {
+            Log::error('DISPATCH_ALERT_PHONES is not set (or has no valid numbers): dispatch-team SMS will not be sent.');
+        }
+
+        return $out;
+    }
 
     /**
      * Outbound SMS sender phone number.
@@ -350,7 +367,7 @@ class OrderObserver
             $message = "Future Limo Alert: new booking {$orderId}. Check the dispatch console.";
         }
 
-        foreach (self::DISPATCH_RECIPIENTS as $phone => $name) {
+        foreach (self::dispatchRecipients() as $phone => $name) {
             try {
                 $sms = app(SmsService::class);
                 $sms->send($phone, $message, [
@@ -553,12 +570,12 @@ class OrderObserver
 
         $digits = preg_replace('/\D+/', '', $phone);
 
-        // 10-digit US number (e.g. 2394652364)
+        // 10-digit US number (e.g. 2125550100)
         if (strlen($digits) === 10) {
             return '+1' . $digits;
         }
 
-        // 11-digit US number starting with 1 (e.g. 12394652364)
+        // 11-digit US number starting with 1 (e.g. 12125550100)
         if (strlen($digits) === 11 && str_starts_with($digits, '1')) {
             return '+' . $digits;
         }

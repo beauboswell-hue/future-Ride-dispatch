@@ -471,7 +471,7 @@ class A2ABookingService
 
     protected function textDispatch(string $message): void
     {
-        foreach (OrderObserver::DISPATCH_RECIPIENTS as $phone => $name) {
+        foreach (OrderObserver::dispatchRecipients() as $phone => $name) {
             try {
                 app(SmsService::class)->send($phone, $message, ['from' => OrderObserver::FROM_PHONE_NUMBER]);
             } catch (\Throwable $e) {

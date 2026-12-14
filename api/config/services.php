@@ -57,4 +57,9 @@ return [
         'company_uuid' => env('A2A_COMPANY_UUID'),     // default: Future Limo
         'public_url'   => env('A2A_PUBLIC_URL', 'https://console.futurelimo.website'),
     ],
+
+    // Dispatch-team SMS recipients ("+1XXXXXXXXXX:Name,..."); read via env() fallback in production.
+    'dispatch' => [
+        'alert_phones' => env('DISPATCH_ALERT_PHONES', ''),
+    ],
 ];

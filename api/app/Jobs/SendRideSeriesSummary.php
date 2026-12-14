@@ -27,7 +27,7 @@ class SendRideSeriesSummary implements ShouldQueue
 
     public function handle(): void
     {
-        foreach (OrderObserver::DISPATCH_RECIPIENTS as $phone => $name) {
+        foreach (OrderObserver::dispatchRecipients() as $phone => $name) {
             try {
                 app(SmsService::class)->send($phone, $this->message, ['from' => OrderObserver::FROM_PHONE_NUMBER]);
                 Log::info("Ride series summary SMS sent to {$name} ({$phone})");
