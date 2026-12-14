@@ -172,8 +172,21 @@ class OrderObserver
         // 1. Dispatch Team Alert — deferred: console orders insert payload/places after Order::create
         $this->queueDispatchAlerts($order);
 
-        // 2. Customer Booking Confirmation
-        $this->sendCustomerConfirmation($order);
+        // 2. Customer Booking Confirmation. Not for A2A partner requests: the phone number comes from
+        //    a third-party agent, and the request is only a quote until dispatch confirms it.
+        if (static::metaValue($order, 'created_via') !== 'a2a') {
+            $this->sendCustomerConfirmation($order);
+        }
+    }
+
+    protected static function metaValue(Order $order, string $key): mixed
+    {
+        $meta = $order->meta ?? [];
+        if (is_string($meta)) {
+            $meta = json_decode($meta, true) ?? [];
+        }
+
+        return is_array($meta) ? data_get($meta, $key) : null;
     }
 
     /**
@@ -301,7 +314,9 @@ class OrderObserver
 
         $orderId = $order->public_id ?? $order->internal_id ?? $order->uuid;
         $lines = array_filter([
-            trim('NEW BOOKING ' . $orderId),
+            data_get($meta, 'created_via') === 'a2a'
+                ? 'A2A QUOTE REQUEST ' . $orderId . ' via ' . (data_get($meta, 'a2a.partner') ?? 'partner') . ' - quote needed'
+                : trim('NEW BOOKING ' . $orderId),
             $when ? "When: {$when}" : null,
             $name ? "Name: {$name}" : null,
             $phone ? "Tel: {$phone}" : null,

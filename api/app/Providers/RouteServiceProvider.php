@@ -2,8 +2,10 @@
 
 namespace App\Providers;
 
+use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Foundation\Support\Providers\RouteServiceProvider as ServiceProvider;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Route;
 
 class RouteServiceProvider extends ServiceProvider
@@ -15,6 +17,12 @@ class RouteServiceProvider extends ServiceProvider
      */
     public function boot()
     {
+        // A2A partners: keyed by partner (set by VerifyA2AApiKey), not IP: every request reaches
+        // the app from the httpd container's address, so an IP key would be one global bucket.
+        RateLimiter::for('a2a', function (Request $request) {
+            return Limit::perMinute(30)->by('a2a:' . ($request->attributes->get('a2a_partner') ?: $request->ip()));
+        });
+
         $this->routes(
             function () {
                 Route::get(
@@ -97,6 +105,26 @@ class RouteServiceProvider extends ServiceProvider
                         Route::post('orders/{id}/app-dispatch', 'appDispatch');
                         Route::post('orders/{id}/settle-payment', 'settlePayment');
                         Route::post('orders/{id}/fax', 'fax');
+                    });
+
+                // A2A (Agent2Agent) v1.0: public agent card + partner JSON-RPC endpoint (X-A2A-API-Key).
+                // Served on console.futurelimo.website via the host Caddyfile (see docker/httpd/a2a-snippets.md).
+                Route::get(
+                    '.well-known/agent-card.json',
+                    [\App\Http\Controllers\A2AController::class, 'agentCard']
+                );
+                Route::post(
+                    'api/a2a',
+                    [\App\Http\Controllers\A2AController::class, 'rpc']
+                )->middleware([\App\Http\Middleware\VerifyA2AApiKey::class, 'throttle:a2a']);
+
+                // A2A quotes from dispatch (console session); a Dispatch Grid action will call these.
+                Route::prefix('int/v1/a2a/orders/{id}')
+                    ->middleware(['api', 'fleetbase.protected', 'throttle:30,1'])
+                    ->controller(\App\Http\Controllers\A2AQuoteController::class)
+                    ->group(function () {
+                        Route::get('/', 'show');
+                        Route::post('quote', 'quote');
                     });
 
                 // Ride Series (repeat a ride; meta.series_id). Bulk create/cancel send one summary SMS.

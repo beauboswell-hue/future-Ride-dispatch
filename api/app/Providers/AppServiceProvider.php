@@ -26,6 +26,11 @@ class AppServiceProvider extends ServiceProvider
             \Fleetbase\FleetOps\Http\Controllers\Internal\v1\OrderController::class,
             \App\Http\Controllers\OverriddenInternalOrderController::class
         );
+        // A2A booking rules (service area, minimums, automated rates). Swap the implementation here.
+        $this->app->bind(
+            \App\Services\A2A\A2ABookingPolicy::class,
+            \App\Services\A2A\DefaultA2ABookingPolicy::class
+        );
     }
 
     /**

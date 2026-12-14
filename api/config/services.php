@@ -49,4 +49,12 @@ return [
         'from' => env('CALLPROMN_FROM', ''),
         'base_url' => env('CALLPROMN_BASE_URL', 'https://api.messagepro.mn' ),
     ],
+
+    // A2A (Agent2Agent) partner endpoint. Production runs the image's config files (only api/app is
+    // bind-mounted), so A2ABookingService falls back to env() for each of these.
+    'a2a' => [
+        'api_keys'     => env('A2A_API_KEYS', ''),     // "partner:key,partner2:key2" (keys >= 24 chars)
+        'company_uuid' => env('A2A_COMPANY_UUID'),     // default: Future Limo
+        'public_url'   => env('A2A_PUBLIC_URL', 'https://console.futurelimo.website'),
+    ],
 ];
