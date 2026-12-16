@@ -114,7 +114,7 @@ class DispatchAssistant
             }
 
             // Replay the assistant turn unchanged (keeps thinking blocks valid), then answer every tool call in one user turn.
-            $messages[] = ['role' => 'assistant', 'content' => $content];
+            $messages[] = ['role' => 'assistant', 'content' => array_map(fn ($block) => $this->keepObject($block, 'input'), $content)];
             $results    = [];
             foreach ($content as $block) {
                 if (($block['type'] ?? null) !== 'tool_use') {
@@ -172,7 +172,10 @@ class DispatchAssistant
             }
 
             // Replay the model turn unchanged (preserves thought signatures).
-            $contents[] = ['role' => 'model', 'parts' => $parts];
+            $contents[] = ['role' => 'model', 'parts' => array_map(
+                fn ($part) => isset($part['functionCall']) ? ['functionCall' => $this->keepObject($part['functionCall'], 'args')] + $part : $part,
+                $parts
+            )];
             $responses  = [];
             foreach ($calls as $part) {
                 $call        = $part['functionCall'];
@@ -215,6 +218,19 @@ class DispatchAssistant
         } catch (\Illuminate\Http\Client\ConnectionException $e) {
             throw new AssistantException('Could not reach the AI provider.', 504, $e);
         }
+    }
+
+    /**
+     * A tool call without arguments arrives as {} but PHP decodes it to [], which would be sent
+     * back as a JSON array and rejected with a 400. Turn the empty value back into an object.
+     */
+    protected function keepObject(array $block, string $key): array
+    {
+        if (array_key_exists($key, $block) && $block[$key] === []) {
+            $block[$key] = new \stdClass();
+        }
+
+        return $block;
     }
 
     protected function outOfTime(): bool
