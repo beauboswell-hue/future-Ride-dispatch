@@ -2,6 +2,7 @@
 
 namespace App\Services\AiDispatch;
 
+use App\Services\Booking\BookingRequirements;
 use Carbon\Carbon;
 use App\Services\BookingPlaceResolver;
 use Fleetbase\FleetOps\Models\Contact;
@@ -82,21 +83,22 @@ class DispatchTools
             'type'       => 'object',
             'properties' => [
                 'source_order_id' => ['type' => 'string', 'description' => 'public_id of the ride (order) to copy (e.g. order_hfL5KWnBuA).'],
-                'pickup_datetime' => ['type' => 'string', 'description' => 'New pickup in company local time, YYYY-MM-DD HH:MM (24h). For "same time", reuse the source pickup time of day.'],
+                'pickup_date'     => ['type' => 'string', 'description' => 'New pickup date, YYYY-MM-DD.'],
+                'pickup_time'     => ['type' => 'string', 'description' => 'New pickup time in company local time, e.g. "13:30". For "same time", reuse the source pickup time of day.'],
                 'driver'          => ['type' => 'string', 'description' => 'Only if the dispatcher asked for a driver: name or driver public_id.'],
                 'passenger_name'  => ['type' => 'string'],
                 'passenger_phone' => ['type' => 'string'],
                 'passenger_email' => ['type' => 'string'],
                 'pickup_address'  => ['type' => 'string', 'description' => 'Only to change the pickup.'],
                 'dropoff_address' => ['type' => 'string', 'description' => 'Only to change the drop-off.'],
-                'vehicle_type'    => ['type' => 'string'],
+                'vehicle_type'    => ['type' => 'string', 'enum' => array_keys(BookingRequirements::VEHICLES), 'description' => 'Executive Sedan (up to 4 passengers) or Luxury SUV (up to 6). Pass it only when the dispatcher chose it; needed when the source ride has another or no vehicle.'],
                 'passenger_count' => ['type' => 'integer'],
                 'luggage_count'   => ['type' => 'integer'],
                 'child_seats'     => ['type' => 'integer'],
                 'flight_number'   => ['type' => 'string', 'description' => 'Flight numbers are not copied; pass one only if the dispatcher gives it.'],
                 'notes'           => ['type' => 'string', 'description' => 'Replaces the copied dispatch notes.'],
             ],
-            'required'   => ['source_order_id', 'pickup_datetime'],
+            'required'   => ['source_order_id', 'pickup_date', 'pickup_time'],
         ];
 
         $definitions = [
@@ -173,24 +175,11 @@ class DispatchTools
             ],
             [
                 'name'        => 'prepare_create_order',
-                'description' => 'PREPARE (does not save) a new ride (Fleetbase order). Shows a "Create Ride" card. Validates the details and returns a confirmation card the dispatcher must approve. Required: passenger_name, passenger_phone or passenger_email, pickup_datetime, pickup_address, dropoff_address. If anything required is missing or invalid, ask the dispatcher instead of guessing.',
+                'description' => 'PREPARE (does not save) a new ride (Fleetbase order). Shows a "Create Ride" card. Validates the details and returns a confirmation card the dispatcher must approve. All 9 are required: ' . implode(', ', BookingRequirements::REQUIRED) . '. If any is missing or invalid, ask the dispatcher first; never guess, assume a default or send a placeholder such as "TBD".',
                 'parameters'  => [
                     'type'       => 'object',
-                    'properties' => [
-                        'passenger_name'  => ['type' => 'string'],
-                        'passenger_phone' => ['type' => 'string', 'description' => 'Phone number; US numbers may omit +1.'],
-                        'passenger_email' => ['type' => 'string'],
-                        'pickup_datetime' => ['type' => 'string', 'description' => 'Pickup in company local time, YYYY-MM-DD HH:MM (24h).'],
-                        'pickup_address'  => ['type' => 'string', 'description' => 'Full street address or airport name.'],
-                        'dropoff_address' => ['type' => 'string', 'description' => 'Full street address or airport name.'],
-                        'vehicle_type'    => ['type' => 'string', 'description' => 'e.g. Sedan, SUV, Sprinter.'],
-                        'passenger_count' => ['type' => 'integer'],
-                        'luggage_count'   => ['type' => 'integer'],
-                        'child_seats'     => ['type' => 'integer', 'description' => 'Number of child/booster seats.'],
-                        'flight_number'   => ['type' => 'string', 'description' => 'Airline flight number, e.g. AA1234.'],
-                        'notes'           => ['type' => 'string'],
-                    ],
-                    'required'   => ['passenger_name', 'pickup_datetime', 'pickup_address', 'dropoff_address'],
+                    'properties' => BookingRequirements::schemaProperties('Company local time.'),
+                    'required'   => BookingRequirements::REQUIRED,
                 ],
             ],
             [

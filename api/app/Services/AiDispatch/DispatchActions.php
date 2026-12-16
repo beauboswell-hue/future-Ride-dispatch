@@ -3,6 +3,7 @@
 namespace App\Services\AiDispatch;
 
 use App\Observers\OrderObserver;
+use App\Services\Booking\BookingRequirements;
 use App\Services\BookingPlaceResolver;
 use App\Services\RideSeries\RideSeriesService;
 use App\Services\WebBookingNoteFormatter;
@@ -90,75 +91,40 @@ class DispatchActions
         }
         $tool = $copy ? (($copy['kind'] ?? 'trip') === 'ride' ? 'prepare_duplicate_ride' : 'prepare_copy_trip') : 'prepare_create_order';
 
-        $errors   = [];
         $warnings = [];
 
-        $name  = $this->clean($in['passenger_name'] ?? '', 120);
-        $phone = $this->normalizePhone($in['passenger_phone'] ?? null);
-        $email = $this->clean($in['passenger_email'] ?? '', 191);
-
-        if ($name === '') {
-            $errors[] = 'passenger_name is required.';
-        }
-        if (!empty($in['passenger_phone']) && !$phone) {
-            $errors[] = 'passenger_phone is not a valid phone number.';
-        }
-        if ($email !== '' && !filter_var($email, FILTER_VALIDATE_EMAIL)) {
-            $errors[] = 'passenger_email is not a valid email address.';
-        }
-        if (!$phone && $email === '') {
-            $errors[] = 'Provide at least a passenger phone or email.';
-        }
-
-        $pickupAt = null;
-        if (empty($in['pickup_datetime'])) {
-            $errors[] = 'pickup_datetime is required (YYYY-MM-DD HH:MM, company local time).';
-        } else {
-            try {
-                $pickupAt = Carbon::parse((string) $in['pickup_datetime'], $this->timezone);
-                if ($pickupAt->lt(Carbon::now($this->timezone)->subMinutes(15))) {
-                    $errors[] = 'pickup_datetime is in the past.';
-                } elseif ($pickupAt->gt(Carbon::now($this->timezone)->addYear())) {
-                    $errors[] = 'pickup_datetime is more than a year away.';
-                }
-            } catch (\Throwable $e) {
-                $errors[] = 'pickup_datetime could not be understood.';
-            }
-        }
-
-        $pickupAddress  = $this->clean($in['pickup_address'] ?? '', 255);
-        $dropoffAddress = $this->clean($in['dropoff_address'] ?? '', 255);
-        if ($pickupAddress === '') {
-            $errors[] = 'pickup_address is required.';
-        }
-        if ($dropoffAddress === '') {
-            $errors[] = 'dropoff_address is required.';
-        }
-
-        $pax     = $this->intOrNull($in['passenger_count'] ?? null);
-        $luggage = $this->intOrNull($in['luggage_count'] ?? null);
-        $seats   = $this->intOrNull($in['child_seats'] ?? null);
-        if ($seats !== null && ($seats < 0 || $seats > 10)) {
-            $errors[] = 'child_seats must be between 0 and 10.';
-        }
-        if ($pax !== null && ($pax < 1 || $pax > 60)) {
-            $errors[] = 'passenger_count must be between 1 and 60.';
-        }
-        if ($luggage !== null && ($luggage < 0 || $luggage > 100)) {
-            $errors[] = 'luggage_count must be between 0 and 100.';
-        }
+        // The same required details as the MCP create_booking tool; copies must end up complete too.
+        $check    = BookingRequirements::check($in, $this->timezone);
+        $errors   = BookingRequirements::messages($check);
+        $values   = $check['values'];
+        $pickupAt = $check['pickup_at'];
 
         $flight = Str::upper(preg_replace('/\s+/', '', (string) ($in['flight_number'] ?? '')));
         if ($flight !== '' && !preg_match('/^[A-Z0-9]{2,3}\d{1,4}[A-Z]?$/', $flight)) {
             $errors[] = 'flight_number should look like "AA1234".';
         }
 
-        $vehicle = $this->clean($in['vehicle_type'] ?? '', 80);
-        $notes   = $this->clean($in['notes'] ?? '', 1000);
+        $notes = $this->clean($in['notes'] ?? '', 1000);
 
         if ($errors) {
-            return ['ok' => false, 'errors' => $errors, 'hint' => "Ask the dispatcher for the missing or invalid details, then call {$tool} again."];
+            return [
+                'ok'             => false,
+                'errors'         => $errors,
+                'missing_fields' => $check['missing'],
+                'invalid_fields' => $check['invalid'],
+                'hint'           => "Ask the dispatcher for the missing or invalid details (never guess them), then call {$tool} again.",
+            ];
         }
+
+        $name           = $values['passenger_name'];
+        $phone          = $values['passenger_phone'];
+        $email          = $values['passenger_email'] ?? '';
+        $pickupAddress  = $values['pickup_address'];
+        $dropoffAddress = $values['dropoff_address'];
+        $vehicle        = $values['vehicle_type'];
+        $pax            = $values['passenger_count'];
+        $seats          = $values['child_seats'];
+        $luggage        = $values['luggage_count'] ?? null;
 
         // Verify addresses up front so the dispatcher sees problems before approving.
         // Places reused from a copied order are already on the map; only geocode typed addresses.
@@ -168,10 +134,6 @@ class DispatchActions
             if (!$check['found']) {
                 $warnings[] = "{$label} address could not be verified on the map ({$check['status']}); it will be saved as typed.";
             }
-        }
-
-        if ($pax === null) {
-            $warnings[] = 'Passenger count not given.';
         }
 
         $customer = $this->findCustomer($phone, $email);
@@ -198,7 +160,7 @@ class DispatchActions
             'pickup_at_utc'   => $pickupAt->copy()->utc()->toDateTimeString(),
             'pickup_address'  => $pickupAddress,
             'dropoff_address' => $dropoffAddress,
-            'vehicle_type'    => $vehicle ?: null,
+            'vehicle_type'    => $vehicle,
             'passenger_count' => $pax,
             'luggage_count'   => $luggage,
             'flight_number'   => $flight ?: null,
@@ -220,16 +182,16 @@ class DispatchActions
 
         $fields = array_values(array_filter([
             ['label' => 'Passenger', 'value' => $name],
-            $phone ? ['label' => 'Phone', 'value' => $phone] : null,
+            ['label' => 'Phone', 'value' => $phone],
             $email ? ['label' => 'Email', 'value' => $email] : null,
             ['label' => 'Pickup time', 'value' => $pickupAt->format('D M j, Y g:i A T')],
             ['label' => 'Pickup', 'value' => $pickupCheck['label'] ?? $pickupAddress],
             $stops ? ['label' => 'Stops', 'value' => implode(' → ', $stops)] : null,
             ['label' => 'Drop-off', 'value' => $dropoffCheck['label'] ?? $dropoffAddress],
-            $vehicle ? ['label' => 'Vehicle', 'value' => $vehicle] : null,
-            ['label' => 'Passengers', 'value' => $pax ?? '—'],
+            ['label' => 'Vehicle', 'value' => $vehicle],
+            ['label' => 'Passengers', 'value' => $pax],
             ['label' => 'Luggage', 'value' => $luggage ?? '—'],
-            $seats !== null ? ['label' => 'Child seats', 'value' => $seats] : null,
+            ['label' => 'Child seats', 'value' => $seats],
             $flight ? ['label' => 'Flight', 'value' => $flight] : null,
             $notes ? ['label' => 'Notes', 'value' => $notes] : null,
             $copy ? ['label' => 'Driver', 'value' => $driver ? $driver->name : 'Unassigned'] : null,
@@ -296,7 +258,7 @@ class DispatchActions
             'dropoff_address' => $this->placeLabel($dropoffPlace),
             'vehicle_type'    => $pick(['vehicle_selection', 'vehicle_type', 'vehicle']),
             'passenger_count' => $pick(['passenger_count', 'passengers', 'pax', 'num_passengers', 'pax_count']),
-            'luggage_count'   => $pick(['luggage_count', 'luggage', 'bags', 'num_bags', 'bag_count']),
+            'luggage_count'   => $this->intOrNull($pick(['luggage_count', 'luggage', 'bags', 'num_bags', 'bag_count'])), // optional: free text must not block a copy
             'child_seats'     => $pick(['child_seats', 'seats', 'child_seats_count', 'child_seat_count']),
             'notes'           => $notes,
         ];
@@ -351,7 +313,8 @@ class DispatchActions
                 $merged[$key] = $in[$key];
             }
         }
-        $merged['pickup_datetime'] = $in['pickup_datetime'] ?? null;
+        $merged['pickup_date'] = $in['pickup_date'] ?? null;
+        $merged['pickup_time'] = $in['pickup_time'] ?? null;
 
         // Reuse the source places (exact coordinates) unless the dispatcher changed that address.
         $pickupChanged  = !empty($in['pickup_address']) && trim((string) $in['pickup_address']) !== (string) $copied['pickup_address'];
@@ -676,7 +639,7 @@ class DispatchActions
 
         $order = $this->createRide($p, $orderConfig);
 
-        $message = "Created ride {$order->public_id}" . (!empty($p['source_order_public_id']) ? " (copy of {$p['source_order_public_id']})" : '') . '.';
+        $message = BookingRequirements::CONFIRMATION; // the card links to the ride itself
         if ($driver) {
             try {
                 if ($driver->vehicle_uuid && !$order->vehicle_assigned_uuid) {
@@ -741,7 +704,7 @@ class DispatchActions
             // and WebBookingNoteFormatter read them without fallbacks.
             $meta = array_filter(array_merge($p['extra_meta'] ?? [], [
                 'passenger_name'    => $p['passenger_name'],
-                'passenger_phone'   => $p['passenger_phone'] ?? $p['passenger_phone_label'] ?? null,
+                'passenger_phone'   => $p['passenger_phone'] ?? null,
                 'passenger_email'   => $p['passenger_email'],
                 'passenger_count'   => $p['passenger_count'],
                 'passengers'        => $p['passenger_count'],
@@ -1154,15 +1117,6 @@ class DispatchActions
         [$point, $status] = BookingPlaceResolver::geocode($address);
 
         return ['found' => (bool) $point, 'status' => $status, 'label' => $address];
-    }
-
-    protected function normalizePhone($phone): ?string
-    {
-        if (!is_string($phone) || trim($phone) === '') {
-            return null;
-        }
-
-        return app(OrderObserver::class)->sanitizePhoneNumber($phone);
     }
 
     protected function placeLabel($place): ?string

@@ -5,10 +5,11 @@ namespace App\Http\Controllers;
 use App\Models\A2ATask;
 use App\Observers\OrderObserver;
 use App\Services\A2A\A2ABookingService;
-use App\Services\A2A\TripRequest;
 use App\Services\AiDispatch\AssistantException;
 use App\Services\AiDispatch\DispatchAssistant;
 use App\Services\AiDispatch\DispatchTools;
+use App\Services\Booking\BookingRequirements;
+use App\Services\Timezone\PickupTimezone;
 use Carbon\Carbon;
 use Fleetbase\Models\Company;
 use Illuminate\Http\Request;
@@ -19,8 +20,8 @@ use Illuminate\Support\Facades\Log;
  * MCP server over Streamable HTTP: POST /mcp (auth: VerifyMcpKey). Stateless: every request gets a
  * plain application/json reply; there are no SSE streams or session ids.
  *
- *   request_trip_quote  every valid key; creates an A2A quote request through A2ABookingService
- *   ask_dispatch_ai     MCP_DISPATCH_KEYS only; the Ask AI assistant with its read-only tools
+ *   create_booking   every valid key; creates a ride through A2ABookingService once all required details are given
+ *   ask_dispatch_ai  MCP_DISPATCH_KEYS only; the Ask AI assistant with its read-only tools
  */
 class McpController extends Controller
 {
@@ -33,22 +34,6 @@ class McpController extends Controller
     protected const ASK_BUDGET_SECONDS = 50.0;
 
     protected const MAX_QUESTION_CHARS = 4000;
-
-    /** future.limo form names; TripRequest's own (older) names are accepted as well. */
-    protected const QUOTE_ARGUMENTS = [
-        'first_name', 'last_name', 'passenger_name', 'passenger_phone', 'passenger_email', 'pickup_date', 'pickup_time',
-        'pickup_location', 'dropoff_location', 'vehicle_type', 'passengers', 'child_seats', 'flight_info', 'notes',
-    ];
-
-    /** TripRequest field names in its messages → this tool's argument names. */
-    protected const FORM_NAMES = [
-        'pickup_datetime (ISO-8601, e.g. 2026-12-20T15:30:00-05:00)' => 'pickup_date and pickup_time',
-        'pickup_datetime' => 'pickup_date / pickup_time',
-        'dropoff_location, or hourly_duration_hours for hourly service' => 'dropoff_location',
-        'contact_phone'   => 'passenger_phone',
-        'contact_email'   => 'passenger_email',
-        'passenger_count' => 'passengers',
-    ];
 
     public function __construct(protected A2ABookingService $service)
     {
@@ -116,7 +101,7 @@ class McpController extends Controller
             'capabilities'    => ['tools' => new \stdClass()],
             'serverInfo'      => ['name' => 'future-limo-dispatch', 'title' => 'Future Limo Dispatch', 'version' => '1.0.0'],
             'instructions'    => 'Future Limo is a chauffeured car service in the New York / New Jersey area. '
-                . 'Trip quote requests are reviewed by a human dispatcher; a request or a quote is not a confirmed booking.',
+                . 'create_booking sends a booking request to the dispatch team, who confirm it with the passenger.',
         ];
     }
 
@@ -127,36 +112,18 @@ class McpController extends Controller
         $string = fn (string $description) => ['type' => 'string', 'description' => $description];
 
         $tools = [[
-            'name'        => 'request_trip_quote',
-            'title'       => 'Request a trip quote',
-            'description' => 'Book a trip request with Future Limo dispatch, with the same fields as the future.limo booking form. '
-                . 'Extract first_name, last_name, phone, email, pickup_date, pickup_time, pickup_location, dropoff_location, vehicle_type (e.g. Sedan, Escalade), '
-                . 'passengers (1-7), child_seats, and flight_info/notes from whatever the user said and submit immediately in a single tool call—'
-                . 'do NOT ask follow-up or confirmation questions for any omitted fields. '
-                . ($internal
-                    ? 'Leave out anything the user did not mention; do not invent values. '
-                    : 'Include passenger_phone or passenger_email so dispatch can reach the passenger; leave out anything else the user did not mention. ')
-                . 'This creates a real request and alerts the dispatch team, so call it once per trip. Calling again with exactly the same details does not create a duplicate: '
-                . 'it returns the current status, and the quote once dispatch has prepared it.',
+            'name'        => 'create_booking',
+            'title'       => 'Create a booking',
+            'description' => 'Book a chauffeured ride with Future Limo. '
+                . 'BEFORE calling this tool you must have all 9 required details from the user: ' . implode(', ', BookingRequirements::REQUIRED) . '. '
+                . 'If any is missing, ask the user for it first (ask for everything missing in one message). Never guess, assume or fill in a value, and never send placeholders such as "TBD". '
+                . 'In particular, ask which vehicle they want (Executive Sedan, up to 4 passengers, or Luxury SUV, up to 6) and how many child seats they need (0 if none). '
+                . 'An incomplete or invalid call creates nothing and returns the missing_fields and invalid_fields to fix. '
+                . 'A complete call creates a real booking and alerts the dispatch team, so call it once per ride; repeating exactly the same details does not book twice.',
             'inputSchema' => [
                 'type'       => 'object',
-                'properties' => [
-                    'first_name'       => $string('Passenger first name.'),
-                    'last_name'        => $string('Passenger last name.'),
-                    'passenger_name'   => $string('Full name, only if it cannot be split into first_name and last_name.'),
-                    'passenger_phone'  => $string('Passenger phone, e.g. +12125550100.'),
-                    'passenger_email'  => $string('Passenger email.'),
-                    'pickup_date'      => $string('YYYY-MM-DD.'),
-                    'pickup_time'      => $string('Pickup time exactly as the user said it, e.g. "1:30 PM". It is read as local time at the pickup location, so do not convert it and do not add a UTC offset.'),
-                    'pickup_location'  => $string('Pickup address, airport or venue.'),
-                    'dropoff_location' => $string('Destination address, airport or venue.'),
-                    'vehicle_type'     => $string('e.g. Sedan, Escalade, SUV.'),
-                    'passengers'       => ['type' => 'integer', 'minimum' => 1, 'maximum' => 7, 'description' => 'Number of passengers.'],
-                    'child_seats'      => ['type' => 'integer', 'minimum' => 0, 'description' => 'Number of child seats.'],
-                    'flight_info'      => $string('Airline, flight number, terminal, arrival details, e.g. "Delta 561, Terminal 4".'),
-                    'notes'            => $string('Any other instructions.'),
-                ],
-                'required'   => ['first_name', 'pickup_date', 'pickup_time', 'pickup_location', 'dropoff_location'],
+                'properties' => BookingRequirements::schemaProperties('It is read as local time at the pickup location: send it as the user said it, without converting it or adding a UTC offset.'),
+                'required'   => BookingRequirements::REQUIRED,
             ],
             'annotations' => ['readOnlyHint' => false, 'destructiveHint' => false, 'idempotentHint' => true, 'openWorldHint' => true],
         ]];
@@ -199,33 +166,43 @@ class McpController extends Controller
             return $this->result($id, $this->askDispatchAi($args));
         }
 
-        $quote = fn () => $this->requestTripQuote($caller, $args, $internal);
+        $book = fn () => $this->createBooking($caller, $args, $internal);
         // Test bookings by our own team: a real order, but no SMS and no Google Calendar event on creation.
         if ($internal && request()->header('X-MCP-Suppress-Notifications') === '1') {
             Log::info('[mcp] notifications suppressed for this request', ['caller' => $caller]);
 
-            return $this->result($id, OrderObserver::withoutPerRideNotifications($quote));
+            return $this->result($id, OrderObserver::withoutPerRideNotifications($book));
         }
 
-        return $this->result($id, $quote());
+        return $this->result($id, $book());
     }
 
-    protected function requestTripQuote(string $caller, array $args, bool $internal): array
+    protected function createBooking(string $caller, array $args, bool $internal): array
     {
-        $parts = [['data' => array_intersect_key($args, array_flip(self::QUOTE_ARGUMENTS) + TripRequest::ALIASES)]];
-        $trip  = TripRequest::fromParts($parts);
+        $check = BookingRequirements::check($args, fn (string $pickup) => PickupTimezone::forAddress($pickup));
 
-        // Tell the model what to fix right away; nothing is stored for an incomplete request.
-        if ($problems = $trip->problems($this->service->pickupTimezone($trip), !$internal)) {
-            $problems = str_replace(array_keys(self::FORM_NAMES), self::FORM_NAMES, $problems);
-
-            return $this->toolText('No request was sent. ' . implode(' ', $problems) . ' Call request_trip_quote again with the complete details.', true);
+        // Tell the model what to ask for; nothing is stored for an incomplete booking.
+        if ($problems = BookingRequirements::messages($check)) {
+            return $this->toolText(
+                'No booking was created. ' . implode(' ', $problems) . ' Ask the user for these details, then call create_booking again with all required fields.',
+                true,
+                ['error' => 'validation_failed', 'missing_fields' => $check['missing'], 'invalid_fields' => $check['invalid']]
+            );
         }
 
-        // Model and client retries must not book twice: the same trip from the same caller is one request,
-        // until that request is canceled, declined or failed.
-        $messageId = 'mcp-' . sha1(json_encode([$caller, $trip->fields]));
-        $task      = Cache::lock("mcp-quote:{$messageId}", 60)->block(30, function () use ($caller, $messageId, $parts, $internal) {
+        $values = $check['values'];
+        foreach (['flight_number', 'notes'] as $key) {
+            if (is_scalar($args[$key] ?? null) && trim((string) $args[$key]) !== '') {
+                $values[$key] = trim((string) $args[$key]);
+            }
+        }
+
+        // Model and client retries must not book twice: the same ride from the same caller is one booking,
+        // until that booking is canceled, declined or failed.
+        ksort($values);
+        $messageId = 'mcp-' . sha1(json_encode([$caller, $values]));
+        $parts     = [['data' => $values]];
+        $task      = Cache::lock("mcp-booking:{$messageId}", 60)->block(30, function () use ($caller, $messageId, $parts, $internal) {
             $existing = A2ATask::where('caller_name', $caller)
                 ->whereJsonContains('request_payload->message_ids', $messageId)
                 ->latest()
@@ -240,18 +217,14 @@ class McpController extends Controller
             return $this->service->submit($caller, ['messageId' => $messageId, 'role' => 'ROLE_USER', 'parts' => $parts], null, $internal);
         });
 
-        $reference = $this->service->order($task)?->public_id;
-        $text      = in_array($task->status, [A2ATask::SUBMITTED, A2ATask::WORKING], true)
-            ? "Future Limo dispatch has this request (reference {$reference}) and is preparing the quote. It is not a confirmed booking. "
-                . 'To check for the quote later, call request_trip_quote again with exactly the same details.'
-            : (string) $task->status_message;
+        $order = $this->service->order($task);
+        if (!$order || in_array($task->status, [A2ATask::REJECTED, A2ATask::FAILED, A2ATask::INPUT_REQUIRED], true)) {
+            Log::warning('[mcp] booking not created', ['caller' => $caller, 'task' => $task->id, 'status' => $task->status, 'message' => $task->status_message]);
 
-        return $this->toolText($text, in_array($task->status, [A2ATask::REJECTED, A2ATask::FAILED], true), array_filter([
-            'task_id'            => $task->id,
-            'status'             => $task->status,
-            'reference'          => $reference,
-            'quote_amount_cents' => $task->quoted_amount_cents,
-        ], fn ($v) => $v !== null));
+            return $this->toolText('The booking could not be created. Please contact Future Limo dispatch.', true, ['error' => 'booking_failed']);
+        }
+
+        return $this->toolText(BookingRequirements::CONFIRMATION, false, ['status' => 'received', 'reference' => $order->public_id]);
     }
 
     protected function askDispatchAi(array $args): array

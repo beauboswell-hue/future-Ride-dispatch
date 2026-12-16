@@ -199,12 +199,9 @@ class TripRequest
     /**
      * Problems that block creating an order (missing or invalid), as sentences for the partner.
      *
-     * @param bool $contactRequired false for our own team (MCP quick intake): a missing or unusable
-     *                              phone/email is then left for dispatch to confirm
-     *
      * @return string[]
      */
-    public function problems(string $timezone, bool $contactRequired = true): array
+    public function problems(string $timezone): array
     {
         $p = [];
         $f = $this->fields;
@@ -231,13 +228,13 @@ class TripRequest
             $p[] = 'hourly_duration_hours must be a number of hours between 1 and 24.';
         }
 
-        if ($contactRequired && $this->str('contact_phone') === '' && $this->str('contact_email') === '') {
+        if ($this->str('contact_phone') === '' && $this->str('contact_email') === '') {
             $p[] = 'Missing ' . self::LABELS['contact'] . '.';
         }
-        if ($contactRequired && $this->str('contact_phone') !== '' && !$this->phone()) {
+        if ($this->str('contact_phone') !== '' && !$this->phone()) {
             $p[] = 'contact_phone is not a valid phone number (use E.164, e.g. +12125550100).';
         }
-        if ($contactRequired && $this->str('contact_email') !== '' && !filter_var($this->str('contact_email'), FILTER_VALIDATE_EMAIL)) {
+        if ($this->str('contact_email') !== '' && !filter_var($this->str('contact_email'), FILTER_VALIDATE_EMAIL)) {
             $p[] = 'contact_email is not a valid email address.';
         }
 
