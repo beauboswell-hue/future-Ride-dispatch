@@ -12,6 +12,10 @@
         </div>
     </div>
     <div class="px-3">
+        <div class="kanban-card-pickup-time text-xs font-semibold mb-1">
+            <FaIcon @icon="clock" @size="xs" class="mr-0.5" />
+            {{n-a (pickup-time @card.scheduled_at @card.meta date=true) "Not scheduled"}}
+        </div>
         <div class="order-listing-row-progress mb-2">
             <OrderProgressBar
                 @card={{@card}}

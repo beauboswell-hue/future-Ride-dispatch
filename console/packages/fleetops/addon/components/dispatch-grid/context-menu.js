@@ -4,6 +4,7 @@ import { inject as service } from '@ember/service';
 import { action } from '@ember/object';
 import { task } from 'ember-concurrency';
 import { seriesOf } from '../../services/ride-series';
+import { editingPickupTimezone, formatPickupTime, fromZonedInputValue, pickupTimezone, toZonedInputValue, zonedParts } from '../../utils/pickup-time';
 
 /**
  * Dispatch Grid right-click menu (Limo Anywhere style, Phase 1).
@@ -74,16 +75,8 @@ export function extractFlightCode(order) {
     return null;
 }
 
-function toDateTimeLocal(value) {
-    const d = value instanceof Date ? value : value ? new Date(value) : null;
-    if (!d || isNaN(d.getTime())) return '';
-    const pad = (n) => String(n).padStart(2, '0');
-    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-}
-
 /*
- * Eastern-time formatting without Intl. The console force-installs the @formatjs Intl.DateTimeFormat polyfill
- * without timezone data, so toLocaleString()/Intl ignore `timeZone` and render UTC even in an Eastern browser.
+ * Eastern-time formatting for activity and log timestamps. Pickup times use utils/pickup-time instead.
  * US rule: EDT (UTC-4) from the 2nd Sunday of March 2:00 local to the 1st Sunday of November 2:00 local, else EST (UTC-5).
  */
 const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -576,8 +569,15 @@ export default class DispatchGridContextMenuComponent extends Component {
             status: statusBucket(order.status),
             driver: order.driver_assigned ?? null,
             vehicle: order.vehicle_assigned ?? null,
-            scheduledAt: toDateTimeLocal(order.scheduled_at),
+            timezone: editingPickupTimezone(order),
+            scheduledAt: toZonedInputValue(order.scheduled_at, editingPickupTimezone(order)),
         };
+    }
+
+    /** Timezone abbreviation of the time being edited, e.g. "EST". */
+    get quickEditZone() {
+        const { scheduledAt, timezone } = this.quickEdit ?? {};
+        return timezone ? zonedParts(fromZonedInputValue(scheduledAt, timezone) ?? new Date(), timezone)?.zone : null;
     }
 
     @action closeQuickEdit() {
@@ -599,13 +599,14 @@ export default class DispatchGridContextMenuComponent extends Component {
 
     @task *saveQuickEdit(event) {
         event?.preventDefault?.();
-        const { order, status, driver, vehicle, scheduledAt } = this.quickEdit;
+        const { order, status, driver, vehicle, scheduledAt, timezone } = this.quickEdit;
 
         // 1. Driver / vehicle / pickup time go through a normal order save, like Fleet-Ops' own edit modal.
         const currentDriverId = order.driver_assigned?.id ?? null;
         const currentVehicleId = order.vehicle_assigned?.id ?? null;
-        const nextScheduled = scheduledAt ? new Date(scheduledAt) : null;
-        const scheduleChanged = toDateTimeLocal(order.scheduled_at) !== (scheduledAt || '');
+        // Typed in the pickup's timezone, not the browser's.
+        const nextScheduled = fromZonedInputValue(scheduledAt, timezone);
+        const scheduleChanged = toZonedInputValue(order.scheduled_at, timezone) !== (scheduledAt || '');
         const driverChanged = (driver?.id ?? null) !== currentDriverId;
         const vehicleChanged = (vehicle?.id ?? null) !== currentVehicleId;
 
@@ -802,7 +803,7 @@ export default class DispatchGridContextMenuComponent extends Component {
         const vehicle = cleanText(row.vehicleChoice) || cleanText(row.vehicle?.type);
         const plate = cleanText(row.vehicle?.plate);
         const driver = cleanText(row.driver?.name);
-        const when = formatTimestamp(order.scheduled_at) || cleanText(row.formattedTime);
+        const when = formatPickupTime(order.scheduled_at, pickupTimezone(order), { full: true }) || cleanText(row.formattedTime);
         const notes = cleanText(order.notes);
         const field = (label, value) => `<tr><th>${escapeHtml(label)}</th><td>${value ? escapeHtml(value) : '<span class="muted">—</span>'}</td></tr>`;
 
@@ -927,7 +928,7 @@ export default class DispatchGridContextMenuComponent extends Component {
             id: order.public_id,
             name: cleanText(row.passenger?.name) || cleanText(order.customer?.name) || 'Guest',
             phone: cleanText(row.passenger?.phone),
-            when: formatEastern(order.scheduled_at, { weekday: true }) || cleanText(row.formattedTime),
+            when: formatPickupTime(order.scheduled_at, pickupTimezone(order), { full: true }) || cleanText(row.formattedTime),
             pickup: place(row.pickup),
             dropoff: place(row.dropoff),
             flight: extractFlightCode(order),

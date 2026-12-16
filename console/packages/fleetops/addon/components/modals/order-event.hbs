@@ -5,13 +5,7 @@
                 <div class="flex-1 flex items-center">
                     <label class="dark:text-gray-100 mr-3">{{t "modals.order-event.schedule"}}</label>
 
-                    <DateTimeInput
-                        class="form-input"
-                        @value={{@options.order.scheduled_at}}
-                        @minDate={{format-date-fns (now) "yyyy-MM-d"}}
-                        @minTime={{format-date-fns (now) "HH:mm"}}
-                        @onUpdate={{@options.reschedule}}
-                    />
+                    <Order::PickupTimeInput class="form-input" @order={{@options.order}} @onUpdate={{@options.reschedule}} />
                 </div>
                 <div class="flex justify-end">
                     <Button @type="danger" @text={{t "modals.order-event.unschedule"}} @onClick={{@options.unschedule}} @disabled={{not @options.order.scheduled_at}} />

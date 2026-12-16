@@ -1,0 +1,7 @@
+<div class="pickup-time-input" {{did-update this.onTimezoneChange this.timezone}}>
+    <div class="ui-date-time-input grid grid-cols-2 gap-2" ...attributes>
+        <input type="date" value={{this.date}} min={{this.minDate}} aria-label="Pickup date" class="border-0 m-0 p-0 bg-transparent" {{on "input" (fn this.update "date")}} />
+        <input type="time" value={{this.time}} aria-label="Pickup time" class="border-0 m-0 p-0 bg-transparent" {{on "input" (fn this.update "time")}} />
+    </div>
+    <div class="pickup-time-input-zone mt-1 text-xs text-gray-400 dark:text-gray-500">{{this.zoneLabel}}</div>
+</div>

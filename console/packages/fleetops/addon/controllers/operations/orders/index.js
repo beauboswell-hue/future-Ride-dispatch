@@ -285,6 +285,7 @@ export default class OperationsOrdersIndexController extends Controller {
             {
                 label: this.intl.t('column.scheduled-at'),
                 valuePath: 'scheduledAt',
+                cellComponent: 'cell/pickup-time',
                 sortParam: 'scheduled_at',
                 filterParam: 'scheduled_at',
                 resizable: true,

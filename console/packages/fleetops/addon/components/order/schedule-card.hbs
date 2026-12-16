@@ -40,7 +40,7 @@
                 {{t "order.schedule-card.date"}}
             </dt>
             <dd class="truncate text-right {{unless @order.scheduled_at 'text-gray-400 dark:text-gray-600'}}">
-                {{n-a @order.scheduledAt (t "scheduler.not-scheduled")}}
+                {{n-a (pickup-time @order.scheduled_at @order.meta full=true) (t "scheduler.not-scheduled")}}
             </dd>
 
             {{! Created date }}

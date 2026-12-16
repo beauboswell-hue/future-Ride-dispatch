@@ -1,4 +1,5 @@
 import Service, { inject as service } from '@ember/service';
+import { formatPickupTime, pickupTimezone } from '../utils/pickup-time';
 
 /**
  * Ride Series actions shared by the Dispatch Grid right-click menu and the ride details Actions menu.
@@ -147,8 +148,8 @@ export default class RideSeriesService extends Service {
     /** Skip This Ride: cancel only this occurrence. */
     skip(order, { onDone } = {}) {
         if (!seriesOf(order)) return;
-        const when = order.scheduled_at ? new Date(order.scheduled_at) : null;
-        const whenText = when ? ` on ${when.toDateString()}` : '';
+        const when = formatPickupTime(order.scheduled_at, pickupTimezone(order), { full: true });
+        const whenText = when ? ` on ${when}` : '';
 
         this.modalsManager.confirm({
             title: 'Skip This Ride',

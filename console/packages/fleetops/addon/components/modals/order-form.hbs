@@ -5,14 +5,7 @@
 
             <div class="input-group">
                 <InputLabel @labelText={{t "order.fields.date-scheduled"}} @helpText={{t "order.fields.schedule-help-text"}} />
-                <DateTimeInput
-                    class="form-input"
-                    @value={{@options.order.scheduled_at}}
-                    @minDate={{format-date-fns (now) "yyyy-MM-d"}}
-                    @minTime={{format-date-fns (now) "HH:mm"}}
-                    @onUpdate={{@options.scheduleOrder}}
-                    @disabled={{@options.order.isIntegratedVendorOrder}}
-                />
+                <Order::PickupTimeInput class="form-input" @order={{@options.order}} @onUpdate={{@options.scheduleOrder}} />
             </div>
 
             <InputGroup @name={{t "order.fields.customer"}} @helpText={{t "order.fields.customer-help-text"}}>

@@ -23,14 +23,7 @@
 
         <InputGroup>
             <InputLabel @labelText={{t "order.fields.schedule"}} @helpText={{t "order.fields.schedule-help-text"}} />
-            <DateTimeInput
-                class="form-input"
-                @value={{@resource.scheduled_at}}
-                @minDate={{format-date-fns (now) "yyyy-MM-dd"}}
-                @minTime={{format-date-fns (now) "HH:mm"}}
-                @onUpdate={{fn (mut @resource.scheduled_at)}}
-                @disabled={{or @resource.dispatched (cannot-write @resource)}}
-            />
+            <Order::PickupTimeInput class="form-input" @order={{@resource}} @onUpdate={{fn (mut @resource.scheduled_at)}} />
         </InputGroup>
 
         <InputGroup @name={{t "order.fields.customer"}} @helpText={{t "order.fields.customer-help-text"}}>

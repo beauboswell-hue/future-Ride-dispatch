@@ -5,13 +5,11 @@ import { isArray } from '@ember/array';
 import { action } from '@ember/object';
 import { later } from '@ember/runloop';
 import { seriesOf } from '../services/ride-series';
+import { DEFAULT_PICKUP_TIMEZONE, formatPickupTime, pickupTimezone, toDate, zonedDateString } from '../utils/pickup-time';
 
+/** Today at the office (New York), so every dispatcher opens the same day whatever timezone they are in. */
 function getTodayDateString() {
-    const now = new Date();
-    const year = now.getFullYear();
-    const month = String(now.getMonth() + 1).padStart(2, '0');
-    const day = String(now.getDate()).padStart(2, '0');
-    return `${year}-${month}-${day}`;
+    return zonedDateString(new Date(), DEFAULT_PICKUP_TIMEZONE);
 }
 
 function parseIsoDate(iso) {
@@ -36,45 +34,9 @@ function shiftIsoDate(iso, days) {
 
 const CALENDAR_WEEKDAYS = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
 
-function extractDateString(raw) {
-    if (!raw) return null;
-    if (raw instanceof Date) {
-        if (isNaN(raw.getTime())) return null;
-        const y = raw.getFullYear();
-        const m = String(raw.getMonth() + 1).padStart(2, '0');
-        const d = String(raw.getDate()).padStart(2, '0');
-        return `${y}-${m}-${d}`;
-    }
-    if (typeof raw === 'string') {
-        const trimmed = raw.trim();
-        if (trimmed.startsWith('0000-00-00')) return null;
-        if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
-            return trimmed;
-        }
-        if (/^\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}/.test(trimmed)) {
-            return trimmed.substring(0, 10);
-        }
-        const parsed = new Date(trimmed);
-        if (!isNaN(parsed.getTime())) {
-            const y = parsed.getFullYear();
-            const m = String(parsed.getMonth() + 1).padStart(2, '0');
-            const d = String(parsed.getDate()).padStart(2, '0');
-            return `${y}-${m}-${d}`;
-        }
-        const match = trimmed.match(/^(\d{4}-\d{2}-\d{2})/);
-        if (match) return match[1];
-    }
-    return null;
-}
-
 /** Epoch ms of a Date or API datetime string; null when missing/invalid. */
 function toTimestamp(raw) {
-    if (!raw) return null;
-    if (raw instanceof Date) return isNaN(raw.getTime()) ? null : raw.getTime();
-    const trimmed = String(raw).trim();
-    if (!trimmed || trimmed.startsWith('0000-00-00')) return null;
-    const t = new Date(trimmed.includes(' ') && !trimmed.includes('T') ? trimmed.replace(' ', 'T') : trimmed).getTime();
-    return isNaN(t) ? null : t;
+    return toDate(raw)?.getTime() ?? null;
 }
 
 /**
@@ -97,48 +59,6 @@ export function comparePickupTime(a, b) {
     if (hasA && hasB && ia !== ib) return ia - ib;
     if (hasA !== hasB) return hasA ? -1 : 1;
     return String(a?.public_id || '').localeCompare(String(b?.public_id || ''));
-}
-
-const SHORT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-
-/** "Dec 16" from native getters (the console's Intl polyfill renders UTC, so no toLocaleDateString here). */
-function extractShortDate(raw) {
-    if (!raw) return null;
-    let d = null;
-    if (raw instanceof Date) {
-        d = isNaN(raw.getTime()) ? null : raw;
-    } else if (typeof raw === 'string') {
-        const trimmed = raw.trim();
-        if (trimmed.startsWith('0000-00-00')) return null;
-        const parsed = new Date(trimmed.includes(' ') ? trimmed.replace(' ', 'T') : trimmed);
-        d = isNaN(parsed.getTime()) ? null : parsed;
-    }
-    if (!d) return null;
-    const year = d.getFullYear() !== new Date().getFullYear() ? ` ${d.getFullYear()}` : '';
-    return `${SHORT_MONTHS[d.getMonth()]} ${d.getDate()}${year}`;
-}
-
-function extractTime(raw) {
-    if (!raw) return null;
-    let d = null;
-    if (raw instanceof Date) {
-        d = isNaN(raw.getTime()) ? null : raw;
-    } else if (typeof raw === 'string') {
-        const trimmed = raw.trim();
-        if (trimmed.startsWith('0000-00-00')) return null;
-        const parsed = new Date(trimmed.includes(' ') ? trimmed.replace(' ', 'T') : trimmed);
-        if (!isNaN(parsed.getTime())) {
-            d = parsed;
-        }
-    }
-    if (!d) return null;
-    let hours = d.getHours();
-    const minutes = String(d.getMinutes()).padStart(2, '0');
-    const ampm = hours >= 12 ? 'PM' : 'AM';
-    hours = hours % 12;
-    hours = hours ? hours : 12;
-    const formattedHours = String(hours).padStart(2, '0');
-    return `${formattedHours}:${minutes} ${ampm}`;
 }
 
 const _driverAvatarCache = new Map();
@@ -263,27 +183,19 @@ export default class DispatchGridComponent extends Component {
         return orders.toArray ? orders.toArray() : [];
     }
 
-    getOrderDateString(order) {
-        if (!order) return null;
-        const scheduled = order.scheduled_at || order.scheduledAt;
-        const scheduledDate = extractDateString(scheduled);
-        if (scheduledDate) {
-            return scheduledDate;
-        }
-        const created = order.created_at || order.createdAt;
-        return extractDateString(created);
+    /** The pickup time, or the created time for rides without one. */
+    getOrderTime(order) {
+        return toDate(order?.scheduled_at) ?? toDate(order?.created_at);
     }
 
-    /** Time only for a single day; "Dec 16 · 07:10 PM" under All dates, where rows span many days. */
+    /** The ride's day at its pickup location. */
+    getOrderDateString(order) {
+        return zonedDateString(this.getOrderTime(order), pickupTimezone(order));
+    }
+
+    /** "1:30 PM EST" at the pickup location; "Dec 26 · 1:30 PM EST" under All dates, where rows span many days. */
     formatPickupTime(order) {
-        if (!order) return '--:--';
-        const scheduled = order.scheduled_at || order.scheduledAt;
-        const created = order.created_at || order.createdAt;
-        const source = extractTime(scheduled) ? scheduled : created;
-        const time = extractTime(source);
-        if (!time) return '--:--';
-        const date = this.isAllDates ? extractShortDate(source) : null;
-        return date ? `${date} · ${time}` : time;
+        return formatPickupTime(this.getOrderTime(order), pickupTimezone(order), { date: this.isAllDates }) ?? '--:--';
     }
 
     /** Rows for the active date (or all dates), always in chronological pickup order. */
@@ -675,7 +587,7 @@ export default class DispatchGridComponent extends Component {
         const signature = orders
             .map((o) => {
                 const scheduled = o.scheduled_at instanceof Date ? o.scheduled_at.getTime() : o.scheduled_at;
-                return `${o.id}:${o.status}:${o.driver_assigned?.id ?? o.driver_assigned_uuid ?? ''}:${o.vehicle_assigned?.id ?? o.vehicle_assigned_uuid ?? ''}:${scheduled ?? ''}:${seriesOf(o)?.id ?? ''}`;
+                return `${o.id}:${o.status}:${o.driver_assigned?.id ?? o.driver_assigned_uuid ?? ''}:${o.vehicle_assigned?.id ?? o.vehicle_assigned_uuid ?? ''}:${scheduled ?? ''}:${pickupTimezone(o)}:${seriesOf(o)?.id ?? ''}`;
             })
             .join('|');
         const key = `${this.statusFilter}_${this.activeDate}_${this.searchQuery}_${signature}`;

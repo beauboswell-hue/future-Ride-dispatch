@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use App\Observers\OrderObserver;
 use Fleetbase\FleetOps\Models\Order;
+use Fleetbase\FleetOps\Models\Payload;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Auth\Listeners\SendEmailVerificationNotification;
 use Illuminate\Foundation\Support\Providers\EventServiceProvider as ServiceProvider;
@@ -32,5 +33,6 @@ class EventServiceProvider extends ServiceProvider
     public function boot()
     {
         Order::observe(OrderObserver::class);
+        Payload::saved(fn (Payload $payload) => app(OrderObserver::class)->syncPickupTimezone($payload));
     }
 }

@@ -2,8 +2,10 @@
 
 namespace App\Observers;
 
+use App\Services\Timezone\PickupTimezone;
 use App\Services\WebBookingNoteFormatter;
 use Fleetbase\FleetOps\Models\Order;
+use Fleetbase\FleetOps\Models\Payload;
 use Fleetbase\FleetOps\Models\Place;
 use Fleetbase\Services\SmsService;
 use Illuminate\Support\Facades\DB;
@@ -146,7 +148,60 @@ class OrderObserver
             $currentMeta['special_instructions'] = $notesVal;
         }
 
+        // 4. Pickup times are shown and edited in the pickup location's timezone.
+        if ($tz = $this->resolvePickupTimezone($order, $currentMeta)) {
+            $currentMeta['pickup_timezone'] = $tz;
+        }
+
         $order->meta = $currentMeta;
+    }
+
+    /**
+     * Timezone for meta.pickup_timezone, or null while the ride has no pickup yet: console orders insert
+     * their payload after the order, and syncPickupTimezone() stamps those.
+     */
+    protected function resolvePickupTimezone(Order $order, array $meta): ?string
+    {
+        try {
+            // Queried fresh: the loaded relation can be the pickup from before this edit.
+            $payload = $order->payload_uuid ? Payload::where('uuid', $order->payload_uuid)->first() : null;
+            $pickup  = $payload?->getPickupOrFirstWaypoint();
+            if (!$pickup) {
+                return null;
+            }
+
+            return PickupTimezone::forPlace($pickup)
+                ?? PickupTimezone::valid($meta['pickup_timezone'] ?? null)
+                ?? PickupTimezone::DEFAULT;
+        } catch (\Throwable $e) {
+            Log::warning('Failed to resolve pickup timezone: ' . $e->getMessage(), ['order_id' => $order->public_id ?? $order->uuid]);
+
+            return null;
+        }
+    }
+
+    /** Payload saved (created after its order, or its pickup changed): restamp the ride, without events. */
+    public function syncPickupTimezone(Payload $payload): void
+    {
+        try {
+            if (!$payload->wasRecentlyCreated && !$payload->wasChanged('pickup_uuid')) {
+                return;
+            }
+            $order = Order::where('payload_uuid', $payload->uuid)->first();
+            if (!$order) {
+                return;
+            }
+            $meta = $order->meta ?? [];
+            $meta = is_string($meta) ? (json_decode($meta, true) ?? []) : (array) $meta;
+            $tz   = $this->resolvePickupTimezone($order, $meta);
+            if ($tz && ($meta['pickup_timezone'] ?? null) !== $tz) {
+                $order->updateQuietly(['meta' => array_merge($meta, ['pickup_timezone' => $tz])]);
+                $order->invalidateApiCache();
+                $this->invalidateLiveCache();
+            }
+        } catch (\Throwable $e) {
+            Log::warning('Failed to sync pickup timezone: ' . $e->getMessage(), ['payload' => $payload->uuid]);
+        }
     }
 
     /**
@@ -291,10 +346,10 @@ class OrderObserver
 
         $customer = $safe(fn () => $order->customer);
 
-        // When — scheduled_at is stored in UTC (app timezone); convert to Eastern for display
-        $when = $safe(function () use ($order) {
+        // When — scheduled_at is stored in UTC (app timezone); show the pickup's local time, with its zone
+        $when = $safe(function () use ($order, $meta) {
             $raw = $order->scheduled_at ?? $order->time_window_start;
-            return $raw ? \Carbon\Carbon::parse($raw, 'UTC')->setTimezone('America/New_York')->format('D n/j g:iA') : null;
+            return $raw ? \Carbon\Carbon::parse($raw, 'UTC')->setTimezone(PickupTimezone::valid($meta['pickup_timezone'] ?? null) ?? PickupTimezone::DEFAULT)->format('D n/j g:iA T') : null;
         });
 
         $name  = $clean($customer?->name) ?? $m(['passenger_name', 'customer_name', 'customer.name', 'name']);

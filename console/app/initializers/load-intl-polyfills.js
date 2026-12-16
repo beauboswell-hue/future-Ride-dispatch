@@ -32,6 +32,11 @@ export function initialize(application) {
     const locales = translations.map(([locale]) => String(locale));
     const langs = [...new Set(locales.map(langOf).filter(isValidLang))];
 
+    // The forced DateTimeFormat polyfill has no timezone data: it ignores `timeZone` and shows UTC. Keep the
+    // browser's own for pickup times (fleetops utils/pickup-time). The polyfills themselves must stay:
+    // ember-intl fails at startup without data for every locale, and Chrome has none for mn-mn.
+    window.nativeDateTimeFormat ??= Intl.DateTimeFormat;
+
     application.deferReadiness();
 
     (async () => {
