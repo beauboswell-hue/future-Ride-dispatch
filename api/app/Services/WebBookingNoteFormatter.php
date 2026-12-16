@@ -281,7 +281,7 @@ class WebBookingNoteFormatter
         // 2. Customer & Contact Binding
         $customer = $order->customer;
         $email = $meta['passenger_email'] !== 'N/A' ? $meta['passenger_email'] : null;
-        $phone = $meta['passenger_phone'] !== 'N/A' ? $meta['passenger_phone'] : null;
+        $phone = !in_array($meta['passenger_phone'], ['N/A', 'TBD'], true) ? $meta['passenger_phone'] : null; // placeholders must never match a customer
         $name = $meta['passenger_name'] !== 'N/A' ? $meta['passenger_name'] : null;
 
         if (!$customer && $email) {

@@ -23,6 +23,13 @@ class RouteServiceProvider extends ServiceProvider
             return Limit::perMinute(30)->by('a2a:' . ($request->attributes->get('a2a_partner') ?: $request->ip()));
         });
 
+        // MCP clients: per key owner, for the same reason.
+        RateLimiter::for('mcp', function (Request $request) {
+            $scope = $request->attributes->get('mcp_internal') ? 'team' : 'partner';
+
+            return Limit::perMinute(60)->by("mcp:{$scope}:" . ($request->attributes->get('mcp_caller') ?: $request->ip()));
+        });
+
         $this->routes(
             function () {
                 Route::get(
@@ -117,6 +124,14 @@ class RouteServiceProvider extends ServiceProvider
                     'api/a2a',
                     [\App\Http\Controllers\A2AController::class, 'rpc']
                 )->middleware([\App\Http\Middleware\VerifyA2AApiKey::class, 'throttle:a2a']);
+
+                // MCP (Model Context Protocol) server for Grok and other AI clients. No SSE, so GET and
+                // DELETE answer 405 as the Streamable HTTP spec asks.
+                Route::post(
+                    'mcp',
+                    [\App\Http\Controllers\McpController::class, 'rpc']
+                )->middleware([\App\Http\Middleware\VerifyMcpKey::class, 'throttle:mcp']);
+                Route::match(['GET', 'DELETE'], 'mcp', fn () => response('', 405, ['Allow' => 'POST']));
 
                 // A2A quotes from dispatch (console session); a Dispatch Grid action will call these.
                 Route::prefix('int/v1/a2a/orders/{id}')

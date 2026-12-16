@@ -5,6 +5,7 @@ namespace App\Services\A2A;
 use App\Models\A2ATask;
 use App\Observers\OrderObserver;
 use App\Services\AiDispatch\DispatchActions;
+use App\Services\Timezone\PickupTimezone;
 use Carbon\Carbon;
 use Fleetbase\FleetOps\Models\Contact;
 use Fleetbase\FleetOps\Models\Order;
@@ -29,6 +30,9 @@ class A2ABookingService
     /** Partner name whose requests are created with every notification suppressed (scripts/test_a2a.sh). */
     public const SANDBOX_PARTNER = 'sandbox';
 
+    /** Shown as the phone on a team ride entered without one. */
+    public const TBD = 'TBD';
+
     public const DEFAULT_COMPANY_UUID = '8bc611a7-0601-49a6-8f11-062b7946c3d8'; // Future Limo
 
     public function __construct(protected A2ABookingPolicy $policy)
@@ -46,7 +50,17 @@ class A2ABookingService
      */
     public static function partnerKeys(): array
     {
-        $raw = (string) (config('services.a2a.api_keys') ?? env('A2A_API_KEYS', ''));
+        return self::parseKeys((string) (config('services.a2a.api_keys') ?? env('A2A_API_KEYS', '')));
+    }
+
+    /** Internal team keys for POST /mcp, from MCP_DISPATCH_KEYS ("tom:key,mike:key"). Same format and rules. */
+    public static function dispatchKeys(): array
+    {
+        return self::parseKeys((string) (config('services.mcp.dispatch_keys') ?? env('MCP_DISPATCH_KEYS', '')));
+    }
+
+    protected static function parseKeys(string $raw): array
+    {
         $out = [];
         foreach (explode(',', $raw) as $pair) {
             $pair = trim($pair);
@@ -86,14 +100,21 @@ class A2ABookingService
         return $partner === self::SANDBOX_PARTNER;
     }
 
+    /** A pickup time without an offset means the local time where the pickup is, not the company's or the caller's. */
+    public function pickupTimezone(TripRequest $trip): string
+    {
+        return PickupTimezone::forAddress($trip->str('pickup_location'));
+    }
+
     // ------------------------------------------------------------------ SendMessage
 
     /**
      * Handle one A2A message. $task is set when the message continues an input-required task.
+     * $internal: one of our own team (MCP_DISPATCH_KEYS). Optional details may be missing:
+     * passengers default to 1, child seats to 0, and the rest stays blank.
      */
-    public function submit(string $partner, array $message, ?A2ATask $task = null): A2ATask
+    public function submit(string $partner, array $message, ?A2ATask $task = null, bool $internal = false): A2ATask
     {
-        $tz       = $this->timezone();
         $incoming = TripRequest::fromParts((array) ($message['parts'] ?? []));
 
         if ($task) {
@@ -110,13 +131,15 @@ class A2ABookingService
             ]);
         }
 
+        $tz = $this->pickupTimezone($trip);
+
         $stored['trip']          = $trip->toStored();
         $stored['message_ids']   = array_values(array_unique(array_filter([...(array) ($stored['message_ids'] ?? []), $message['messageId'] ?? null])));
         $stored['messages']      = array_slice([...(array) ($stored['messages'] ?? []), $message], -10);
         $task->request_payload   = $stored;
 
         // 1. Enough to quote?
-        if ($problems = $trip->problems($tz)) {
+        if ($problems = $trip->problems($tz, !$internal)) {
             $task->status         = A2ATask::INPUT_REQUIRED;
             $task->status_message = 'To prepare a quote, Future Limo needs: ' . implode(' ', $problems)
                 . ' Reply with a message on this taskId (a DataPart is best).';
@@ -142,7 +165,7 @@ class A2ABookingService
         $task->save();
 
         try {
-            $order = $this->createOrder($partner, $task, $trip, $tz);
+            $order = $this->createOrder($partner, $task, $trip, $tz, $internal);
         } catch (\Throwable $e) {
             Log::error('[a2a] order creation failed', ['task' => $task->id, 'partner' => $partner, 'error' => $e->getMessage()]);
             $task->status         = A2ATask::FAILED;
@@ -177,7 +200,7 @@ class A2ABookingService
             ->first();
     }
 
-    protected function createOrder(string $partner, A2ATask $task, TripRequest $trip, string $tz): Order
+    protected function createOrder(string $partner, A2ATask $task, TripRequest $trip, string $tz, bool $internal = false): Order
     {
         $companyUuid = self::companyUuid();
         $company     = Company::where('uuid', $companyUuid)->firstOrFail();
@@ -195,36 +218,63 @@ class A2ABookingService
         $hours   = $trip->hours();
         $name    = $trip->str('passenger_name', 120) ?: 'Guest via ' . Str::limit($partner, 60, '');
 
+        // Same text the website form puts in flight_number ("Delta 561"); a bare code is tidied ("ua 12" → "UA12").
+        $flight = $trip->str('flight_number', 120);
+        if (preg_match('/^([A-Z]{2,3}|[A-Z]\d|\d[A-Z])\s*\d{1,4}$/i', $flight)) {
+            $flight = Str::upper(preg_replace('/\s+/', '', $flight));
+        }
+
+        $vehicle    = $trip->str('vehicle_preference', 80) ?: null;
+        $passengers = $trip->int('passenger_count');
+        $childSeats = $trip->int('child_seats');
+        if ($internal) {
+            // Our own team entering a ride: plain defaults, nothing flagged. A vehicle left out stays blank.
+            $passengers ??= 1;
+            $childSeats ??= 0;
+        }
+        // Contact details we could not use as a phone/email are kept as typed instead of being lost.
+        $typedPhone = $internal && !$phone ? $trip->str('contact_phone', 40) : '';
+        $typedEmail = $internal && !$email ? $trip->str('contact_email', 120) : '';
+
         $notes = implode("\n", array_filter([
-            ($sandbox ? '[A2A SANDBOX TEST - ignore] ' : '') . "A2A QUOTE REQUEST via {$partner}. Quote pending: set it with the A2A quote action. Task {$task->id}.",
+            // Team rides read like a website booking; the task id and quote status are in meta.a2a.
+            $internal ? null : ($sandbox ? '[A2A SANDBOX TEST - ignore] ' : '') . "A2A QUOTE REQUEST via {$partner}. Quote pending: set it with the A2A quote action. Task {$task->id}.",
             $hourly ? 'HOURLY SERVICE: ' . rtrim(rtrim(number_format($hours, 1), '0'), '.') . ' hours (drop-off as directed).' : null,
+            $flight !== '' ? "Flight: {$flight}" : null,
             $trip->str('notes', 500) ?: null,
             $trip->text !== '' ? 'Partner message: ' . Str::limit(preg_replace('/\s+/u', ' ', strip_tags($trip->text)), 400) : null,
+            $typedPhone !== '' ? "Phone given: {$typedPhone}" : null,
+            $typedEmail !== '' ? "Email given: {$typedEmail}" : null,
         ]));
 
         $params = [
             'passenger_name'  => $name,
             'passenger_phone' => $phone,
+            // Shown on the ride only. The customer record keeps no phone: ride formatting matches
+            // customers by phone, so a stored "TBD" would merge unrelated passengers.
+            'passenger_phone_label' => $internal && !$phone ? self::TBD : null,
             'passenger_email' => $email,
             'pickup_at_utc'   => $trip->pickupAt($tz)->copy()->utc()->toDateTimeString(),
             'pickup_address'  => $trip->str('pickup_location'),
             // Hourly: no fixed drop-off; FleetOps needs one, so the pickup doubles as the drop-off.
             'dropoff_address' => $hourly ? $trip->str('pickup_location') : $trip->str('dropoff_location'),
-            'vehicle_type'    => $trip->str('vehicle_preference', 80) ?: null,
-            'passenger_count' => $trip->int('passenger_count'),
+            'vehicle_type'    => $vehicle,
+            'passenger_count' => $passengers,
             'luggage_count'   => $trip->int('luggage_count'),
-            'flight_number'   => Str::upper(preg_replace('/\s+/', '', $trip->str('flight_number', 12))) ?: null,
-            'notes'           => Str::limit($notes, 1000, ''),
-            'child_seats'     => null,
+            'flight_number'   => $flight ?: null,
+            'notes'           => Str::limit($notes, 1200, ''),
+            'child_seats'     => $childSeats,
             'customer_uuid'   => $this->findCustomer($companyUuid, $phone, $email)?->uuid,
             'created_via'     => 'a2a',
             'extra_meta'      => array_filter([
                 'source'        => "A2A: {$partner}",
+                'pickup_timezone' => $tz,
                 'service_type'  => $hourly ? 'hourly' : 'transfer',
                 'hourly_hours'  => $hourly ? $hours : null,
                 'a2a'           => array_filter([
                     'task_id'      => $task->id,
                     'partner'      => $partner,
+                    'internal'     => $internal ?: null, // booked by our own team (MCP_DISPATCH_KEYS)
                     'quote_status' => 'pending',
                     'sandbox'      => $sandbox ?: null,
                 ]),

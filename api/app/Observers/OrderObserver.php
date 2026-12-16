@@ -385,16 +385,22 @@ class OrderObserver
         $to   = $place('dropoff');
 
         $orderId = $order->public_id ?? $order->internal_id ?? $order->uuid;
+        $partner = data_get($meta, 'a2a.partner') ?? 'partner';
+        $team    = (bool) data_get($meta, 'a2a.internal'); // our own team through MCP: a booking, not a quote request
+        $phone   = strcasecmp((string) $phone, 'TBD') === 0 ? null : $phone;
+        $header  = match (true) {
+            $team                                    => "NEW RIDE BOOKED {$orderId} via {$partner}",
+            data_get($meta, 'created_via') === 'a2a' => "A2A QUOTE REQUEST {$orderId} via {$partner} - quote needed",
+            default                                  => "NEW BOOKING {$orderId}",
+        };
         $lines = array_filter([
-            data_get($meta, 'created_via') === 'a2a'
-                ? 'A2A QUOTE REQUEST ' . $orderId . ' via ' . (data_get($meta, 'a2a.partner') ?? 'partner') . ' - quote needed'
-                : trim('NEW BOOKING ' . $orderId),
+            $header,
             $when ? "When: {$when}" : null,
             $name ? "Name: {$name}" : null,
             $phone ? "Tel: {$phone}" : null,
             $email ? "Email: {$email}" : null,
             implode(' | ', array_filter([
-                $car ? "Car: {$car}" : null,
+                $car ? ($team ? 'Veh' : 'Car') . ": {$car}" : null,
                 $pax ? "Pax: {$pax}" : null,
                 $seats ? "Seats: {$seats}" : null,
             ])) ?: null,

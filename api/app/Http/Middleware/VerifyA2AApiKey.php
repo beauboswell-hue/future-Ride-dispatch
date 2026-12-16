@@ -42,6 +42,12 @@ class VerifyA2AApiKey
 
         $request->attributes->set('a2a_partner', $partner);
 
+        return $this->withCompanySession($request, $next);
+    }
+
+    /** Run the request with the A2A company in session('company'), then restore the previous value. */
+    protected function withCompanySession(Request $request, Closure $next)
+    {
         $session     = app('session.store');
         $hadCompany  = $session->has('company');
         $prevCompany = $session->get('company');

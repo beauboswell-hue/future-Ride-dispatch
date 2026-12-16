@@ -99,7 +99,7 @@ class DispatchTools
             'required'   => ['source_order_id', 'pickup_datetime'],
         ];
 
-        return [
+        $definitions = [
             [
                 'name'        => 'get_unassigned_orders',
                 'description' => 'List orders scheduled on a date that have no driver assigned yet (excluding completed/canceled), ordered by scheduled pickup time. Returns public_id, pickup time, pickup/dropoff addresses, passenger and luggage counts, and status.',
@@ -262,6 +262,11 @@ class DispatchTools
                 ],
             ],
         ];
+
+        // Without a console user (MCP) there is nobody to approve a card: offer the read-only tools only.
+        return $this->actions
+            ? $definitions
+            : array_values(array_filter($definitions, fn ($d) => !Str::startsWith($d['name'], 'prepare_')));
     }
 
     /**

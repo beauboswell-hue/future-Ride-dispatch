@@ -36,6 +36,23 @@ console.futurelimo.website {
 }
 ```
 
+The MCP server (`POST /mcp`, `McpController`) sits next to the A2A routes in the same block. `?key=` is moved
+into a header so it does not land in the httpd access log, and OAuth discovery gets a 404 instead of the SPA:
+
+```caddy
+    handle /mcp {
+        route {
+            @querykey query key=*
+            request_header @querykey X-A2A-API-Key {http.request.uri.query.key}
+            uri query -key
+            reverse_proxy localhost:8000
+        }
+    }
+    handle /.well-known/oauth-* {
+        respond 404
+    }
+```
+
 Apply: `sudo cp /etc/caddy/Caddyfile /etc/caddy/Caddyfile.bak-$(date +%F)` → edit →
 `caddy validate --config /etc/caddy/Caddyfile` → `sudo systemctl reload caddy`.
 Stock Caddy has no rate-limit directive, so Caddy relies on Laravel's limit (or the httpd snippet below).

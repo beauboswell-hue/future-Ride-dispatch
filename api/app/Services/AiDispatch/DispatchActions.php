@@ -5,6 +5,7 @@ namespace App\Services\AiDispatch;
 use App\Observers\OrderObserver;
 use App\Services\BookingPlaceResolver;
 use App\Services\RideSeries\RideSeriesService;
+use App\Services\WebBookingNoteFormatter;
 use Carbon\Carbon;
 use Fleetbase\FleetOps\Events\OrderReady;
 use Fleetbase\FleetOps\Flow\Activity;
@@ -708,6 +709,10 @@ class DispatchActions
             throw new AssistantException('No transport order type is configured for this company.', 422);
         }
 
+        // Octane reuses workers: without this, the last website booking handled by this worker would
+        // overwrite this ride's passenger, phone and vehicle when the notes are formatted.
+        WebBookingNoteFormatter::setRequestData(null);
+
         $order = DB::transaction(function () use ($p, $orderConfig) {
             $pickup  = !empty($p['pickup_place_uuid']) ? $this->clonePlace($p['pickup_place_uuid']) : $this->resolvePlace($p['pickup_address'], 'pickup', $p['passenger_name']);
             $dropoff = !empty($p['dropoff_place_uuid']) ? $this->clonePlace($p['dropoff_place_uuid']) : $this->resolvePlace($p['dropoff_address'], 'dropoff', $p['passenger_name']);
@@ -736,7 +741,7 @@ class DispatchActions
             // and WebBookingNoteFormatter read them without fallbacks.
             $meta = array_filter(array_merge($p['extra_meta'] ?? [], [
                 'passenger_name'    => $p['passenger_name'],
-                'passenger_phone'   => $p['passenger_phone'],
+                'passenger_phone'   => $p['passenger_phone'] ?? $p['passenger_phone_label'] ?? null,
                 'passenger_email'   => $p['passenger_email'],
                 'passenger_count'   => $p['passenger_count'],
                 'passengers'        => $p['passenger_count'],

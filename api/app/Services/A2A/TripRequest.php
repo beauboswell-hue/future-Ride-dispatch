@@ -23,12 +23,13 @@ class TripRequest
         'hourly_duration_hours' => ['hourly_duration_hours', 'hourly_duration', 'duration_hours', 'hourly_hours', 'hours', 'duration'],
         'pickup_datetime'       => ['pickup_datetime', 'pickup_date_time', 'pickup_time', 'pickup_at', 'datetime', 'date_time'],
         'passenger_count'       => ['passenger_count', 'passengers', 'pax', 'num_passengers'],
+        'child_seats'           => ['child_seats', 'child_seat_count', 'car_seats', 'booster_seats'],
         'luggage_count'         => ['luggage_count', 'luggage', 'bags', 'num_bags', 'bag_count'],
         'vehicle_preference'    => ['vehicle_preference', 'vehicle_type', 'vehicle', 'vehicle_class'],
         'contact_phone'         => ['contact_phone', 'phone', 'passenger_phone', 'mobile'],
         'contact_email'         => ['contact_email', 'email', 'passenger_email'],
         'passenger_name'        => ['passenger_name', 'contact_name', 'name', 'lead_passenger'],
-        'flight_number'         => ['flight_number', 'flight'],
+        'flight_number'         => ['flight_number', 'flight', 'flight_info', 'flight_details'],
         'notes'                 => ['notes', 'special_requests', 'special_instructions', 'comments'],
     ];
 
@@ -125,6 +126,21 @@ class TripRequest
             }
         }
 
+        // future.limo form shape: separate first/last name and pickup date/time.
+        $part = fn (string $k) => isset($flat[$k]) && is_scalar($flat[$k]) ? trim((string) $flat[$k]) : '';
+        if ($name = trim($part('first_name') . ' ' . $part('last_name'))) {
+            $flat['passenger_name'] = $name;
+        }
+        if ($part('pickup_date') !== '' && $part('pickup_datetime') === '') {
+            // A date without a time stays "missing" rather than silently becoming midnight.
+            $flat['pickup_datetime'] = $part('pickup_time') === '' ? null
+                : (preg_match('/^\d{4}-\d{2}-\d{2}[T ]/', $part('pickup_time')) ? $part('pickup_time')
+                    : preg_replace('/(?<=\d)T.*$/', '', $part('pickup_date')) . ' ' . $part('pickup_time'));
+            unset($flat['pickup_time']);
+        } elseif (preg_match('/^\d{1,2}(:\d{2})?\s*([ap]\.?m\.?)?$/i', $part('pickup_time'))) {
+            unset($flat['pickup_time']); // a time alone would otherwise be read as today
+        }
+
         $fields = [];
         foreach (self::ALIASES as $canonical => $keys) {
             foreach ($keys as $k) {
@@ -183,9 +199,12 @@ class TripRequest
     /**
      * Problems that block creating an order (missing or invalid), as sentences for the partner.
      *
+     * @param bool $contactRequired false for our own team (MCP quick intake): a missing or unusable
+     *                              phone/email is then left for dispatch to confirm
+     *
      * @return string[]
      */
-    public function problems(string $timezone): array
+    public function problems(string $timezone, bool $contactRequired = true): array
     {
         $p = [];
         $f = $this->fields;
@@ -212,17 +231,17 @@ class TripRequest
             $p[] = 'hourly_duration_hours must be a number of hours between 1 and 24.';
         }
 
-        if ($this->str('contact_phone') === '' && $this->str('contact_email') === '') {
+        if ($contactRequired && $this->str('contact_phone') === '' && $this->str('contact_email') === '') {
             $p[] = 'Missing ' . self::LABELS['contact'] . '.';
         }
-        if ($this->str('contact_phone') !== '' && !$this->phone()) {
+        if ($contactRequired && $this->str('contact_phone') !== '' && !$this->phone()) {
             $p[] = 'contact_phone is not a valid phone number (use E.164, e.g. +12125550100).';
         }
-        if ($this->str('contact_email') !== '' && !filter_var($this->str('contact_email'), FILTER_VALIDATE_EMAIL)) {
+        if ($contactRequired && $this->str('contact_email') !== '' && !filter_var($this->str('contact_email'), FILTER_VALIDATE_EMAIL)) {
             $p[] = 'contact_email is not a valid email address.';
         }
 
-        foreach (['passenger_count' => [1, 60], 'luggage_count' => [0, 100]] as $key => [$min, $max]) {
+        foreach (['passenger_count' => [1, 60], 'child_seats' => [0, 10], 'luggage_count' => [0, 100]] as $key => [$min, $max]) {
             if ($f[$key] !== null && (!is_numeric($f[$key]) || (int) $f[$key] < $min || (int) $f[$key] > $max)) {
                 $p[] = "{$key} must be a whole number between {$min} and {$max}.";
             }
@@ -276,7 +295,7 @@ class TripRequest
         return null;
     }
 
-    /** Pickup time; a value without an offset is read in the company timezone. */
+    /** Pickup time; a value without an offset is read in $timezone (the pickup's, see A2ABookingService::pickupTimezone). */
     public function pickupAt(string $timezone): ?Carbon
     {
         $raw = $this->str('pickup_datetime', 64);

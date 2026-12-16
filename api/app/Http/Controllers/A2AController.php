@@ -83,7 +83,7 @@ class A2AController extends Controller
                 'id'          => 'request_trip_quote',
                 'name'        => 'Request Chauffeur Trip Quote & Availability',
                 'description' => 'Request a chauffeured trip quote and availability check. Send a DataPart (preferred) or a TextPart with: '
-                    . 'pickup_location; dropoff_location OR hourly_duration_hours (hourly service); pickup_datetime (ISO-8601 with offset, e.g. 2026-12-20T15:30:00-05:00); '
+                    . 'pickup_location; dropoff_location OR hourly_duration_hours (hourly service); pickup_datetime (ISO-8601 with offset, e.g. 2026-12-20T15:30:00-05:00; without an offset it is read as local time at the pickup); '
                     . 'passenger_count; luggage_count; vehicle_preference (e.g. Sedan, SUV, Sprinter); contact_phone and/or contact_email; '
                     . 'optional passenger_name, flight_number, notes. The task is returned as SUBMITTED (or INPUT_REQUIRED listing missing fields). '
                     . 'Quotes are reviewed by Future Limo dispatch and returned asynchronously: poll GetTask until the task is COMPLETED, '

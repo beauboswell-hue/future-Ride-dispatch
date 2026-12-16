@@ -58,6 +58,11 @@ return [
         'public_url'   => env('A2A_PUBLIC_URL', 'https://console.futurelimo.website'),
     ],
 
+    // MCP server (POST /mcp): internal team keys, "name:key,name2:key2" (keys >= 24 chars).
+    'mcp' => [
+        'dispatch_keys' => env('MCP_DISPATCH_KEYS', ''),
+    ],
+
     // Dispatch-team SMS recipients ("+1XXXXXXXXXX:Name,..."); read via env() fallback in production.
     'dispatch' => [
         'alert_phones' => env('DISPATCH_ALERT_PHONES', ''),
