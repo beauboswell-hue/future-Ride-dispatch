@@ -32,6 +32,71 @@ function shiftIsoDate(iso, days) {
     return toIsoDate(new Date(base.getFullYear(), base.getMonth(), base.getDate() + days));
 }
 
+const US_STATE_CODES = new Set([
+    'AL', 'AK', 'AZ', 'AR', 'CA', 'CO', 'CT', 'DE', 'DC', 'FL',
+    'GA', 'HI', 'ID', 'IL', 'IN', 'IA', 'KS', 'KY', 'LA', 'ME',
+    'MD', 'MA', 'MI', 'MN', 'MS', 'MO', 'MT', 'NE', 'NV', 'NH',
+    'NJ', 'NM', 'NY', 'NC', 'ND', 'OH', 'OK', 'OR', 'PA', 'RI',
+    'SC', 'SD', 'TN', 'TX', 'UT', 'VT', 'VA', 'WA', 'WV', 'WI', 'WY',
+]);
+
+const PRESERVED_UPPER_TOKENS = new Set([
+    // Common airport codes & acronyms
+    'JFK', 'LGA', 'EWR', 'ORD', 'MDW', 'DPA', 'RSW', 'MIA', 'FLL',
+    'TPA', 'MCO', 'LAX', 'SFO', 'DFW', 'ATL', 'BOS', 'DCA', 'IAD',
+    'BWI', 'PHL', 'CLT', 'DEN', 'SEA', 'LAS', 'PHX', 'MSP', 'DTW',
+    'IAH', 'HOU', 'TEB', 'HPN', 'ISP', 'SWF', 'PWK', 'APF',
+    'USA', 'VIP', 'PO', 'NW', 'SW', 'SE', 'II', 'III', 'IV',
+]);
+
+const SPECIAL_MIXED_CASE = {
+    LAGUARDIA: 'LaGuardia',
+    DUPAGE: 'DuPage',
+    MCCORMICK: 'McCormick',
+    SOHO: 'SoHo',
+};
+
+/**
+ * Convert ALL-CAPS strings (e.g., geocoded addresses stored uppercase in DB) into
+ * readable mixed/title case while leaving already mixed-case strings untouched.
+ */
+function formatDisplayCase(value) {
+    if (typeof value !== 'string') return value;
+    const trimmed = value.trim();
+    if (!trimmed) return trimmed;
+    // Leave strings that already contain lowercase letters untouched
+    if (!/[A-Z]/.test(trimmed) || /[a-z]/.test(trimmed)) {
+        return trimmed;
+    }
+
+    return trimmed.replace(/[A-Za-z0-9']+/g, (word, offset, full) => {
+        const upper = word.toUpperCase();
+        if (SPECIAL_MIXED_CASE[upper]) {
+            return SPECIAL_MIXED_CASE[upper];
+        }
+        if (PRESERVED_UPPER_TOKENS.has(upper)) {
+            return upper;
+        }
+        // Preserve 2-letter US state codes when preceded by a comma or followed by a ZIP code
+        if (US_STATE_CODES.has(upper)) {
+            const before = full.slice(Math.max(0, offset - 3), offset);
+            const after = full.slice(offset + word.length, offset + word.length + 7);
+            if (/,\s*$/.test(before) || /^\s+\d{5}/.test(after)) {
+                return upper;
+            }
+        }
+        // Keep ordinal suffixes like 1ST, 2ND, 3RD, 4TH lowercase after digits
+        if (/^\d+(ST|ND|RD|TH)$/.test(upper)) {
+            return upper.toLowerCase();
+        }
+        // Keep minor prepositions/conjunctions lowercase when not at start
+        if (offset > 0 && /^(AND|OF|AT|BY|FOR|TO|THE|IN|OR)$/.test(upper)) {
+            return upper.toLowerCase();
+        }
+        return upper.charAt(0) + upper.slice(1).toLowerCase();
+    });
+}
+
 const CALENDAR_WEEKDAYS = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
 
 /** Epoch ms of a Date or API datetime string; null when missing/invalid. */
@@ -415,6 +480,7 @@ export default class DispatchGridComponent extends Component {
         if (!name) {
             name = 'Guest Passenger';
         }
+        name = formatDisplayCase(name);
 
         // Extract Phone with multiple fallback paths
         let phone = order.customer?.phone 
@@ -440,8 +506,8 @@ export default class DispatchGridComponent extends Component {
     getRouteInfo(order) {
         const p = order.payload?.pickup;
         const d = order.payload?.dropoff;
-        const pickupName = p?.name || order.pickup_name || p?.address || p?.street1 || 'Unspecified Pickup';
-        const dropoffName = d?.name || order.dropoff_name || d?.address || d?.street1 || 'Unspecified Dropoff';
+        const pickupName = formatDisplayCase(p?.name || order.pickup_name || p?.address || p?.street1 || 'Unspecified Pickup');
+        const dropoffName = formatDisplayCase(d?.name || order.dropoff_name || d?.address || d?.street1 || 'Unspecified Dropoff');
         const text = `${pickupName} ➔ ${dropoffName}`;
         return {
             pickup: pickupName,

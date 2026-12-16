@@ -363,6 +363,8 @@ export default class LayoutFleetOpsSidebarComponent extends Component {
                 title: this.intl.t('menu.navigator-app'),
                 icon: 'location-arrow',
                 route: 'settings.navigator-app',
+                sidebarKey: 'settings-navigator-app',
+                itemClass: 'fl-sidebar-dayglo-item fl-sidebar-navigator-item',
                 permission: 'fleet-ops view navigator-settings',
                 visible: this.abilities.can('fleet-ops see navigator-settings'),
             },

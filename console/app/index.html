@@ -1,12 +1,38 @@
 <!DOCTYPE html>
-<html>
+<html class="dark" data-theme="dark">
   <head>
     <meta charset="utf-8" />
     <meta http-equiv="X-UA-Compatible" content="IE=edge" />
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
-    <meta name="msapplication-TileColor" content="#da532c" />
-    <meta name="theme-color" content="#ffffff" />
+    <meta name="color-scheme" content="dark light" />
+    <meta name="msapplication-TileColor" content="#090D16" />
+    <meta name="theme-color" content="#090D16" />
     <title>Future Limo</title>
+    <script>
+      (function () {
+        var saved = null;
+        try {
+          saved = localStorage.getItem('fl-console-theme');
+        } catch (e) {}
+        var theme = saved === 'light' ? 'light' : 'dark';
+        var isDark = theme === 'dark';
+        document.documentElement.classList.toggle('dark', isDark);
+        document.documentElement.classList.toggle('light', !isDark);
+        document.documentElement.setAttribute('data-theme', theme);
+        var syncBody = function () {
+          if (!document.body) return;
+          document.body.classList.toggle('dark', isDark);
+          document.body.classList.toggle('dark-theme', isDark);
+          document.body.classList.toggle('light-theme', !isDark);
+          document.body.setAttribute('data-theme', theme);
+        };
+        if (document.body) {
+          syncBody();
+        } else {
+          document.addEventListener('DOMContentLoaded', syncBody, { once: true });
+        }
+      })();
+    </script>
 
     {{content-for "head"}}
 

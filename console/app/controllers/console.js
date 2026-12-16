@@ -179,4 +179,35 @@ export default class ConsoleController extends Controller {
             hideDeclineButton: true,
         });
     }
+
+    /**
+     * Inject the Dark / Light Mode toggle row right above Logout in the
+     * top-right organization/profile dropdown menu.
+     *
+     * @param {Array} menuItems
+     */
+    @action mutateOrganizationMenuItems(menuItems) {
+        if (!isArray(menuItems)) {
+            return;
+        }
+
+        const alreadyPresent = menuItems.some((item) => item?.component === 'layout/header/theme-mode-toggle');
+        if (alreadyPresent) {
+            return;
+        }
+
+        const logoutIndex = menuItems.findIndex((item) => item?.action === 'invalidateSession');
+        const toggleEntry = {
+            id: 'fl-theme-mode-toggle',
+            component: 'layout/header/theme-mode-toggle',
+        };
+
+        if (logoutIndex > 0 && menuItems[logoutIndex - 1]?.seperator) {
+            menuItems.splice(logoutIndex - 1, 0, { seperator: true }, toggleEntry);
+        } else if (logoutIndex >= 0) {
+            menuItems.splice(logoutIndex, 0, { seperator: true }, toggleEntry, { seperator: true });
+        } else {
+            menuItems.pushObjects([{ seperator: true }, toggleEntry]);
+        }
+    }
 }

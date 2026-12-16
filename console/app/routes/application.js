@@ -5,6 +5,7 @@ import { action } from '@ember/object';
 import isElectron from '@fleetbase/ember-core/utils/is-electron';
 import pathToRoute from '@fleetbase/ember-core/utils/path-to-route';
 import removeBootLoader from '../utils/remove-boot-loader';
+import { applyThemeToDom, normalizeTheme, persistTheme, readSavedTheme } from '../utils/console-theme';
 
 export default class ApplicationRoute extends Route {
     @service('universe/hook-service') hookService;
@@ -114,7 +115,27 @@ export default class ApplicationRoute extends Route {
             bodyClassNames.pushObject(['is-electron']);
         }
 
-        this.theme.initialize({ bodyClassNames, theme: this.defaultTheme });
+        const resolvedTheme = readSavedTheme();
+
+        applyThemeToDom(resolvedTheme);
+        persistTheme(resolvedTheme);
+
+        this.theme.initialize({ bodyClassNames, theme: resolvedTheme });
+        try {
+            this.theme.setTheme(resolvedTheme);
+        } catch {
+            // Ignore ThemeService persistence errors on initial boot
+        }
+        applyThemeToDom(resolvedTheme);
+
+        if (!this._themeChangedHandler) {
+            this._themeChangedHandler = (nextTheme) => {
+                const normalized = normalizeTheme(nextTheme);
+                applyThemeToDom(normalized);
+                persistTheme(normalized);
+            };
+            this.theme.on('theme.changed', this._themeChangedHandler);
+        }
     }
 
     /**

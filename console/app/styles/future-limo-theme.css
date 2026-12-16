@@ -1,0 +1,3166 @@
+/* ==========================================================================
+   Future Limo Obsidian-and-Lime Console Theme
+   ==========================================================================
+   Scoped with `html.dark` so rules consistently win over both `ember-ui`
+   (vendor.css) and the lazy-loaded `@fleetbase/fleetops-engine` stylesheet.
+   ========================================================================== */
+
+:root {
+    --fl-lime: #39FF14;
+    --fl-lime-hover: #2CE00D;
+    --fl-cta-ink: #090D16;
+    --fl-font-serif: Georgia, 'Times New Roman', serif;
+    --fl-bg-canvas: #090D16;
+    --fl-bg-surface: #131A29;
+    --fl-bg-input: #1C2436;
+    --fl-border: #1E293B;
+    --fl-text-primary: #F8FAFC;
+    --fl-text-muted: #94A3B8;
+    --fl-lime-soft: rgba(57, 255, 20, 0.12);
+    --fl-lime-soft-hover: rgba(57, 255, 20, 0.18);
+    --fl-lime-border: rgba(57, 255, 20, 0.35);
+    --fl-phone-hover: #4ADE80;
+
+    accent-color: var(--fl-lime);
+    color-scheme: dark;
+    scrollbar-color: #334155 #090D16;
+}
+
+html ::selection {
+    background-color: rgba(57, 255, 20, 0.25);
+    color: var(--fl-text-primary);
+}
+
+/* Legacy scrollbar fallback for browsers without scrollbar-color */
+@supports not (scrollbar-color: auto) {
+    html ::-webkit-scrollbar {
+        width: 10px;
+        height: 10px;
+    }
+
+    html ::-webkit-scrollbar-track {
+        background: #090D16;
+    }
+
+    html ::-webkit-scrollbar-thumb {
+        background: #334155;
+        border-radius: 5px;
+    }
+
+    html ::-webkit-scrollbar-thumb:hover {
+        background: #475569;
+    }
+}
+
+/* ==========================================================================
+   1. Canvas & Shell Background (#090D16 — Identical in Dark & Light Modes)
+   ========================================================================== */
+
+html,
+html body,
+html body[data-theme='dark'],
+html body[data-theme='light'],
+html #boot-loader {
+    background-color: var(--fl-bg-canvas) !important;
+    color: var(--fl-text-primary) !important;
+}
+
+html body .fleetbase-next-container,
+html body .next-view-container,
+html body section.next-view-section,
+html body .next-view-section-container,
+html body .next-view-section-body,
+html body .next-map-container-table-container,
+html body .dispatch-grid-container,
+html body .dispatch-grid-wrapper,
+html body .kanban-board {
+    background-color: var(--fl-bg-canvas) !important;
+    color: var(--fl-text-primary) !important;
+}
+
+html body .next-view-header,
+html body .fleetbase-console-navbar {
+    background-color: var(--fl-bg-canvas) !important;
+    border-bottom: 1px solid var(--fl-border) !important;
+    color: var(--fl-text-primary) !important;
+}
+
+html body .next-view-container > nav.next-sidebar,
+html body nav.next-sidebar,
+html body #extensionsNav,
+html body .sidebar-panels {
+    background-color: var(--fl-bg-canvas) !important;
+    border-right: 1px solid var(--fl-border) !important;
+    color: var(--fl-text-muted) !important;
+}
+
+html body .next-sidebar > .next-sidebar-content + .gutter:hover {
+    border-right-color: var(--fl-lime) !important;
+}
+
+html body .next-map-container-topbar {
+    background-color: var(--fl-bg-canvas) !important;
+    border-bottom: 1px solid var(--fl-border) !important;
+}
+
+html body .next-view-section-subheader,
+html body .next-view-section-footer {
+    background-color: var(--fl-bg-canvas) !important;
+    border-color: var(--fl-border) !important;
+    color: var(--fl-text-primary) !important;
+}
+
+html body .next-mobile-navbar,
+html body .next-mobile-navbar .next-mobile-navbar-tabs > .scrollable-nav-items + .next-mobile-navbar-tab-item.menu-toggle {
+    background-color: var(--fl-bg-canvas) !important;
+    border-color: var(--fl-border) !important;
+    color: var(--fl-text-primary) !important;
+}
+
+html body .next-mobile-navbar .next-mobile-navbar-tabs > .scrollable-nav-items > .next-mobile-navbar-tab-item,
+html body .next-mobile-navbar .next-mobile-navbar-tabs > .next-mobile-navbar-tab-item {
+    border-color: var(--fl-border) !important;
+}
+
+html body .next-mobile-navbar .next-mobile-navbar-tabs span {
+    color: var(--fl-text-muted) !important;
+}
+
+/* ==========================================================================
+   2. Top-Left Fish (Ichthys) SVG Logo Tint (#39FF14 — Dark & Light Modes)
+   ========================================================================== */
+
+html a.navbar-logo img,
+html a.logo img,
+html img[alt="Fleetbase"] {
+    content: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 60' width='100%25' height='100%25'%3E%3Cpath d='M 10,30 C 35,5 75,5 90,30 L 95,35' fill='none' stroke='%2339FF14' stroke-width='6' stroke-linecap='round'/%3E%3Cpath d='M 10,30 C 35,55 75,55 90,30 L 95,25' fill='none' stroke='%2339FF14' stroke-width='6' stroke-linecap='round'/%3E%3C/svg%3E") !important;
+    filter: none !important;
+}
+
+html a.navbar-logo svg,
+html a.logo svg,
+html a.navbar-logo svg path,
+html a.logo svg path {
+    color: var(--fl-lime) !important;
+    stroke: var(--fl-lime) !important;
+}
+
+/* ==========================================================================
+   3. Main Brand Title & Page Headers (Italicized Georgia Serif, #F8FAFC)
+   ========================================================================== */
+
+html body .next-view-header .title,
+html body .next-org-button-trigger > div:not(.org-badge),
+html body #next-view-section-subheader-title,
+html body .next-view-section-subheader .next-view-section-subheader-title,
+html body .section-header .section-header-title,
+html body .dispatch-grid-toolbar h2,
+html body .kanban-board .kanban-board-title,
+html body .flb--modal-title,
+html body .next-content-overlay-panel-title,
+html body .ai-dispatch-drawer__header .font-bold,
+html body .auth-layout h2,
+html body.auth-login h2,
+html body section.next-view-section h1 {
+    font-family: var(--fl-font-serif) !important;
+    font-style: italic !important;
+    color: var(--fl-text-primary) !important;
+}
+
+/* ==========================================================================
+   4. Topbar Controls (Smart Nav, View Switch, Org/User Triggers)
+   ========================================================================== */
+
+html body .next-view-header-item {
+    color: var(--fl-text-muted) !important;
+}
+
+html body .next-view-header-item:hover,
+html body .next-view-header-item.is-open,
+html body .next-org-button-trigger:hover,
+html body .next-org-button-trigger.is-open,
+html body .next-user-button-trigger:hover,
+html body .next-user-button-trigger.is-open,
+html body .next-catalog-button-trigger:hover,
+html body .next-catalog-button-trigger.is-open {
+    background-color: var(--fl-bg-surface) !important;
+    color: var(--fl-text-primary) !important;
+}
+
+html body .next-view-header-item.active,
+html body .snm-item.next-view-header-item.active,
+html body a.next-view-header-item.active {
+    background-color: var(--fl-lime-soft) !important;
+    color: var(--fl-lime) !important;
+    border: 1px solid var(--fl-lime-border) !important;
+}
+
+html body .next-view-header-item.active svg,
+html body .snm-item.next-view-header-item.active svg,
+html body a.next-view-header-item.active svg {
+    color: var(--fl-lime) !important;
+}
+
+html body .next-org-button-trigger .org-badge {
+    background-color: var(--fl-lime-soft) !important;
+    color: var(--fl-lime) !important;
+    border: 1px solid var(--fl-lime-border) !important;
+}
+
+html body .next-map-container-view-switch > svg {
+    color: var(--fl-text-muted) !important;
+}
+
+html body .next-map-container-view-switch > button,
+html body #ops-grid-view-button {
+    background-color: var(--fl-bg-input) !important;
+    border: 1px solid var(--fl-border) !important;
+    color: var(--fl-text-muted) !important;
+    transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+}
+
+html body .next-map-container-view-switch > button:hover,
+html body #ops-grid-view-button:hover {
+    color: var(--fl-text-primary) !important;
+    border-color: #334155 !important;
+}
+
+html body .next-map-container-view-switch > button.active,
+html body #ops-grid-view-button.active {
+    background-color: var(--fl-lime-soft) !important;
+    border: 1px solid var(--fl-lime) !important;
+    color: var(--fl-lime) !important;
+    font-weight: 600 !important;
+}
+
+/* Topbar Ask AI button */
+html body #ops-ask-ai-button,
+html body button.ops-ask-ai-button {
+    background-color: var(--fl-bg-surface) !important;
+    border: 1px solid var(--fl-lime-border) !important;
+    color: var(--fl-text-primary) !important;
+    text-transform: none !important;
+    font-weight: 600 !important;
+}
+
+html body #ops-ask-ai-button svg,
+html body button.ops-ask-ai-button svg {
+    color: var(--fl-lime) !important;
+}
+
+html body #ops-ask-ai-button:hover:not(:disabled),
+html body button.ops-ask-ai-button:hover:not(:disabled) {
+    background-color: var(--fl-lime-soft) !important;
+    border-color: var(--fl-lime) !important;
+    color: var(--fl-lime) !important;
+}
+
+html body #ops-ask-ai-button[aria-pressed='true'],
+html body #ops-ask-ai-button.btn-primary,
+html body button.ops-ask-ai-button.btn-primary {
+    background-color: var(--fl-lime-soft) !important;
+    border-color: var(--fl-lime) !important;
+    color: var(--fl-lime) !important;
+}
+
+/* ==========================================================================
+   5. Sidebar Navigation, Compact Rhythm & Ask AI Nav Accent
+   ========================================================================== */
+
+/* Compact vertical rhythm matching console.futurelimo.website so Operations,
+   Resources, Maintenance, Connectivity, Analytics & Settings fit cleanly */
+html body nav.next-sidebar > .next-sidebar-content > .next-sidebar-content-inner {
+    padding-top: 0.5rem !important;
+    padding-bottom: 0.5rem !important;
+}
+
+html body nav.next-sidebar #create-order-button-menu-wrapper {
+    margin-bottom: 0.375rem !important;
+}
+
+html body nav.next-sidebar .next-sidebar-panel-container > .next-sidebar-panel > .next-content-panel > .next-sidebar-panel-toggle {
+    padding-top: 0.15rem !important;
+    padding-bottom: 0.15rem !important;
+    margin-bottom: 0.125rem !important;
+    min-height: 1.625rem !important;
+    line-height: 1.25 !important;
+}
+
+html body nav.next-sidebar .next-sidebar-panel-container > .next-sidebar-panel > .next-content-panel > .next-sidebar-panel-toggle > .next-content-panel-header-left {
+    padding-top: 0 !important;
+    padding-bottom: 0 !important;
+}
+
+html body nav.next-sidebar .next-content-panel-body-inner {
+    padding-top: 0 !important;
+    padding-bottom: 0.125rem !important;
+}
+
+html body nav.next-sidebar a.next-nav-item,
+html body nav.next-sidebar .next-nav-item {
+    padding-top: 0.15rem !important;
+    padding-bottom: 0.15rem !important;
+    margin-bottom: 0.125rem !important;
+    line-height: 1.25 !important;
+}
+
+html body .next-sidebar .next-content-panel-wrapper .next-sidebar-panel-container > .next-sidebar-panel > .next-content-panel > .next-sidebar-panel-toggle:not(.fl-sidebar-dayglo-item),
+html body .next-sidebar .next-content-panel-wrapper .next-content-panel-container .next-content-panel > .next-content-panel-header.next-sidebar-panel-toggle:not(.fl-sidebar-dayglo-item) {
+    background-color: transparent !important;
+    color: #E2E8F0 !important;
+    opacity: 1 !important;
+}
+
+html body .next-sidebar .next-sidebar-panel-container > .next-sidebar-panel > .next-content-panel > .next-sidebar-panel-toggle:not(.fl-sidebar-dayglo-item) a.next-content-panel-header-left,
+html body .next-sidebar .next-sidebar-panel-container > .next-sidebar-panel > .next-content-panel > .next-sidebar-panel-toggle:not(.fl-sidebar-dayglo-item) .panel-title,
+html body .next-sidebar .next-sidebar-panel-container > .next-sidebar-panel > .next-content-panel > .next-sidebar-panel-toggle:not(.fl-sidebar-dayglo-item) .panel-title span {
+    color: #E2E8F0 !important;
+    opacity: 1 !important;
+}
+
+html body .next-sidebar .next-sidebar-panel-container > .next-sidebar-panel > .next-content-panel > .next-sidebar-panel-toggle:not(.fl-sidebar-dayglo-item):hover {
+    background-color: var(--fl-bg-surface) !important;
+    color: var(--fl-text-primary) !important;
+}
+
+html body .next-sidebar .next-sidebar-panel-container > .next-sidebar-panel > .next-content-panel > .next-sidebar-panel-toggle:not(.fl-sidebar-dayglo-item) svg {
+    color: #CBD5E1 !important;
+    opacity: 1 !important;
+}
+
+html body .next-view-container > nav.next-sidebar a.next-nav-item:not(.fl-sidebar-dayglo-item),
+html body nav.next-sidebar a.next-nav-item:not(.fl-sidebar-dayglo-item),
+html body nav.next-sidebar .next-nav-item:not(.fl-sidebar-dayglo-item) {
+    color: #E2E8F0 !important;
+    opacity: 1 !important;
+    background-color: transparent !important;
+    border-left: 3px solid transparent !important;
+    transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease;
+}
+
+html body .next-view-container > nav.next-sidebar a.next-nav-item:not(.fl-sidebar-dayglo-item) .next-nav-item-icon-container svg,
+html body nav.next-sidebar .next-nav-item:not(.fl-sidebar-dayglo-item) .next-nav-item-icon-container svg {
+    color: #CBD5E1 !important;
+    opacity: 1 !important;
+}
+
+html body .next-view-container > nav.next-sidebar a.next-nav-item:not(.fl-sidebar-dayglo-item):hover,
+html body nav.next-sidebar a.next-nav-item:not(.fl-sidebar-dayglo-item):hover,
+html body nav.next-sidebar .next-nav-item:not(.fl-sidebar-dayglo-item):hover {
+    background-color: var(--fl-bg-surface) !important;
+    color: var(--fl-text-primary) !important;
+}
+
+html body .next-view-container > nav.next-sidebar a.next-nav-item:not(.fl-sidebar-dayglo-item):hover .next-nav-item-icon-container svg,
+html body nav.next-sidebar .next-nav-item:not(.fl-sidebar-dayglo-item):hover .next-nav-item-icon-container svg {
+    color: var(--fl-text-primary) !important;
+}
+
+/* Active sidebar tab: #39FF14 text/icon, rgba(57,255,20,0.12) bg, 3px solid #39FF14 left border */
+html body .next-view-container > nav.next-sidebar a.next-nav-item.active,
+html body nav.next-sidebar a.next-nav-item.active,
+html body nav.next-sidebar .next-nav-item.active {
+    color: var(--fl-lime) !important;
+    background-color: var(--fl-lime-soft) !important;
+    border-left: 3px solid var(--fl-lime) !important;
+    font-weight: 600 !important;
+}
+
+html body .next-view-container > nav.next-sidebar a.next-nav-item.active:hover,
+html body nav.next-sidebar a.next-nav-item.active:hover,
+html body nav.next-sidebar .next-nav-item.active:hover {
+    color: var(--fl-lime) !important;
+    background-color: var(--fl-lime-soft-hover) !important;
+    border-left: 3px solid var(--fl-lime) !important;
+}
+
+html body .next-view-container > nav.next-sidebar a.next-nav-item.active .next-nav-item-icon-container svg,
+html body nav.next-sidebar a.next-nav-item.active .next-nav-item-icon-container svg,
+html body nav.next-sidebar .next-nav-item.active .next-nav-item-icon-container svg {
+    color: var(--fl-lime) !important;
+}
+
+/* Ask AI sidebar nav item subtle lime border */
+html body nav.next-sidebar #ops-sidebar-ask-ai-button,
+html body nav.next-sidebar a.next-nav-item[data-sidebar-item='orders-ask-ai'] {
+    border: 1px solid var(--fl-lime-border) !important;
+}
+
+html body nav.next-sidebar #ops-sidebar-ask-ai-button.active,
+html body nav.next-sidebar a.next-nav-item[data-sidebar-item='orders-ask-ai'].active {
+    border: 1px solid var(--fl-lime-border) !important;
+    border-left: 3px solid var(--fl-lime) !important;
+    background-color: var(--fl-lime-soft) !important;
+    color: var(--fl-lime) !important;
+}
+
+/* Per-driver (and sidebar sub-item) three-dot (...) action buttons:
+   Identical dark translucent pill + #334155 border + crisp #CBD5E1 / #F8FAFC dots in both modes */
+html body nav.next-sidebar .next-driver-listing .driver-nav-item .next-nav-item-right-side .next-nav-item-dropdown-button,
+html body nav.next-sidebar .next-driver-listing .driver-nav-item .next-nav-item-right-side .ember-basic-dropdown,
+html body nav.next-sidebar .next-driver-listing .driver-nav-item .next-nav-item-right-side .ember-basic-dropdown-trigger,
+html body nav.next-sidebar .next-nav-item .next-nav-item-right-side .next-nav-item-dropdown-button,
+html body nav.next-sidebar .next-nav-item .next-nav-item-right-side .ember-basic-dropdown,
+html body nav.next-sidebar .next-nav-item .next-nav-item-right-side .ember-basic-dropdown-trigger {
+    background-color: transparent !important;
+    border-color: transparent !important;
+}
+
+html body nav.next-sidebar .next-driver-listing .driver-nav-item .next-nav-item-right-side button,
+html body nav.next-sidebar .next-driver-listing .driver-nav-item .next-nav-item-right-side button.btn,
+html body nav.next-sidebar .next-driver-listing .driver-nav-item .next-nav-item-right-side .btn.btn-default,
+html body nav.next-sidebar .next-nav-item .next-nav-item-right-side button,
+html body nav.next-sidebar .next-nav-item .next-nav-item-right-side button.btn,
+html body nav.next-sidebar .next-nav-item .next-nav-item-right-side .btn.btn-default,
+html body nav.next-sidebar .next-sidebar-panel-toggle:not(.fl-sidebar-dayglo-item) > .next-content-panel-header-right button.btn,
+html body nav.next-sidebar .next-sidebar-panel-toggle:not(.fl-sidebar-dayglo-item) > .next-content-panel-header-right .btn.btn-default {
+    background-color: rgba(15, 23, 42, 0.65) !important;
+    border: 1px solid #334155 !important;
+    color: #CBD5E1 !important;
+    box-shadow: none !important;
+}
+
+html body nav.next-sidebar .next-driver-listing .driver-nav-item .next-nav-item-right-side button svg,
+html body nav.next-sidebar .next-nav-item .next-nav-item-right-side button svg,
+html body nav.next-sidebar .next-sidebar-panel-toggle:not(.fl-sidebar-dayglo-item) > .next-content-panel-header-right button svg {
+    color: #CBD5E1 !important;
+    fill: currentColor !important;
+    opacity: 1 !important;
+}
+
+html body nav.next-sidebar .next-driver-listing .driver-nav-item .next-nav-item-right-side button:hover,
+html body nav.next-sidebar .next-driver-listing .driver-nav-item .next-nav-item-right-side button.dd-is-open,
+html body nav.next-sidebar .next-driver-listing .driver-nav-item .next-nav-item-right-side .ember-basic-dropdown-trigger[aria-expanded='true'] button,
+html body nav.next-sidebar .next-nav-item .next-nav-item-right-side button:hover,
+html body nav.next-sidebar .next-nav-item .next-nav-item-right-side button.dd-is-open,
+html body nav.next-sidebar .next-nav-item .next-nav-item-right-side .ember-basic-dropdown-trigger[aria-expanded='true'] button,
+html body nav.next-sidebar .next-sidebar-panel-toggle:not(.fl-sidebar-dayglo-item) > .next-content-panel-header-right button:hover,
+html body nav.next-sidebar .next-sidebar-panel-toggle:not(.fl-sidebar-dayglo-item) > .next-content-panel-header-right button.dd-is-open {
+    background-color: #1E293B !important;
+    border-color: #475569 !important;
+    color: #F8FAFC !important;
+}
+
+html body nav.next-sidebar .next-driver-listing .driver-nav-item .next-nav-item-right-side button:hover svg,
+html body nav.next-sidebar .next-driver-listing .driver-nav-item .next-nav-item-right-side button.dd-is-open svg,
+html body nav.next-sidebar .next-driver-listing .driver-nav-item .next-nav-item-right-side .ember-basic-dropdown-trigger[aria-expanded='true'] button svg,
+html body nav.next-sidebar .next-nav-item .next-nav-item-right-side button:hover svg,
+html body nav.next-sidebar .next-nav-item .next-nav-item-right-side button.dd-is-open svg,
+html body nav.next-sidebar .next-nav-item .next-nav-item-right-side .ember-basic-dropdown-trigger[aria-expanded='true'] button svg,
+html body nav.next-sidebar .next-sidebar-panel-toggle:not(.fl-sidebar-dayglo-item) > .next-content-panel-header-right button:hover svg,
+html body nav.next-sidebar .next-sidebar-panel-toggle:not(.fl-sidebar-dayglo-item) > .next-content-panel-header-right button.dd-is-open svg {
+    color: #F8FAFC !important;
+}
+
+/* Day-Glo Green Sidebar Highlights: Drivers (Resources) & Navigator App (Settings)
+   Sits on dark obsidian sidebar (Dark Mode) and deep navy sidebar (Classic Light Mode) */
+html body .next-view-container > nav.next-sidebar .next-driver-listing > .next-sidebar-panel > .next-content-panel > .next-sidebar-panel-toggle,
+html body nav.next-sidebar .next-driver-listing > .next-sidebar-panel > .next-content-panel > .next-sidebar-panel-toggle,
+html body .next-view-container > nav.next-sidebar .next-sidebar-panel-toggle.fl-sidebar-dayglo-item,
+html body nav.next-sidebar .next-sidebar-panel-toggle.fl-sidebar-dayglo-item,
+html body .next-view-container > nav.next-sidebar a.next-nav-item.fl-sidebar-dayglo-item,
+html body nav.next-sidebar a.next-nav-item.fl-sidebar-dayglo-item,
+html body .next-view-container > nav.next-sidebar a.next-nav-item[data-sidebar-item='settings-navigator-app'],
+html body nav.next-sidebar a.next-nav-item[data-sidebar-item='settings-navigator-app'] {
+    position: relative;
+    background-color: rgba(0, 255, 102, 0.14) !important;
+    border: 1px solid rgba(34, 197, 94, 0.55) !important;
+    border-left: 3px solid #00FF66 !important;
+    border-radius: 0.375rem !important;
+    color: #00FF66 !important;
+    font-weight: 600 !important;
+    overflow: visible !important;
+    transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease, box-shadow 150ms ease;
+}
+
+html body nav.next-sidebar .next-driver-listing > .next-sidebar-panel > .next-content-panel > .next-sidebar-panel-toggle > .next-content-panel-header-left,
+html body nav.next-sidebar .next-sidebar-panel-toggle.fl-sidebar-dayglo-item > .next-content-panel-header-left {
+    position: relative;
+    z-index: 1;
+    min-width: 0;
+}
+
+html body nav.next-sidebar .next-driver-listing > .next-sidebar-panel > .next-content-panel > .next-sidebar-panel-toggle > .next-content-panel-header-left a,
+html body nav.next-sidebar .next-driver-listing > .next-sidebar-panel > .next-content-panel > .next-sidebar-panel-toggle > .next-content-panel-header-left span,
+html body nav.next-sidebar .next-driver-listing > .next-sidebar-panel > .next-content-panel > .next-sidebar-panel-toggle > .next-content-panel-header-left .panel-title,
+html body nav.next-sidebar .next-driver-listing > .next-sidebar-panel > .next-content-panel > .next-sidebar-panel-toggle > .next-content-panel-header-left svg,
+html body nav.next-sidebar .next-sidebar-panel-toggle.fl-sidebar-dayglo-item > .next-content-panel-header-left svg,
+html body nav.next-sidebar .next-sidebar-panel-toggle.fl-sidebar-dayglo-item > .next-content-panel-header-left span,
+html body nav.next-sidebar a.next-nav-item.fl-sidebar-dayglo-item .next-nav-item-icon-container svg,
+html body nav.next-sidebar a.next-nav-item[data-sidebar-item='settings-navigator-app'] .next-nav-item-icon-container svg,
+html body nav.next-sidebar a.next-nav-item.fl-sidebar-dayglo-item svg,
+html body nav.next-sidebar a.next-nav-item[data-sidebar-item='settings-navigator-app'] svg {
+    color: #00FF66 !important;
+}
+
+/* Three-dot (...) action button on the Drivers row:
+   Elevated z-index + dark obsidian pill with crisp #00FF66 border/dots so it stays
+   clearly visible & clickable on both Dark Mode and Classic Light Mode sidebars. */
+html body nav.next-sidebar .next-driver-listing > .next-sidebar-panel > .next-content-panel > .next-sidebar-panel-toggle > .next-content-panel-header-right,
+html body nav.next-sidebar .next-sidebar-panel-toggle.fl-sidebar-dayglo-item > .next-content-panel-header-right {
+    position: relative !important;
+    z-index: 5 !important;
+    flex: 0 0 auto !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    margin-left: auto !important;
+    padding: 0 0.125rem !important;
+    pointer-events: auto !important;
+}
+
+html body nav.next-sidebar .next-driver-listing > .next-sidebar-panel > .next-content-panel > .next-sidebar-panel-toggle > .next-content-panel-header-right .next-content-panel-dd,
+html body nav.next-sidebar .next-driver-listing > .next-sidebar-panel > .next-content-panel > .next-sidebar-panel-toggle > .next-content-panel-header-right .ember-basic-dropdown,
+html body nav.next-sidebar .next-driver-listing > .next-sidebar-panel > .next-content-panel > .next-sidebar-panel-toggle > .next-content-panel-header-right .ember-basic-dropdown-trigger,
+html body nav.next-sidebar .next-sidebar-panel-toggle.fl-sidebar-dayglo-item > .next-content-panel-header-right .next-content-panel-dd,
+html body nav.next-sidebar .next-sidebar-panel-toggle.fl-sidebar-dayglo-item > .next-content-panel-header-right .ember-basic-dropdown,
+html body nav.next-sidebar .next-sidebar-panel-toggle.fl-sidebar-dayglo-item > .next-content-panel-header-right .ember-basic-dropdown-trigger {
+    position: relative !important;
+    z-index: 6 !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    background: transparent !important;
+}
+
+html body nav.next-sidebar .next-driver-listing > .next-sidebar-panel > .next-content-panel > .next-sidebar-panel-toggle > .next-content-panel-header-right button,
+html body nav.next-sidebar .next-driver-listing > .next-sidebar-panel > .next-content-panel > .next-sidebar-panel-toggle > .next-content-panel-header-right button.btn,
+html body nav.next-sidebar .next-driver-listing > .next-sidebar-panel > .next-content-panel > .next-sidebar-panel-toggle > .next-content-panel-header-right .btn.btn-default,
+html body nav.next-sidebar .next-sidebar-panel-toggle.fl-sidebar-dayglo-item > .next-content-panel-header-right button,
+html body nav.next-sidebar .next-sidebar-panel-toggle.fl-sidebar-dayglo-item > .next-content-panel-header-right button.btn {
+    position: relative !important;
+    z-index: 7 !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    min-width: 1.5rem !important;
+    min-height: 1.25rem !important;
+    padding: 0.15rem 0.4rem !important;
+    border-radius: 0.375rem !important;
+    background-color: rgba(9, 13, 22, 0.78) !important;
+    border: 1px solid rgba(0, 255, 102, 0.65) !important;
+    color: #00FF66 !important;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35) !important;
+    opacity: 1 !important;
+    visibility: visible !important;
+    cursor: pointer !important;
+    pointer-events: auto !important;
+}
+
+html body nav.next-sidebar .next-driver-listing > .next-sidebar-panel > .next-content-panel > .next-sidebar-panel-toggle > .next-content-panel-header-right button svg,
+html body nav.next-sidebar .next-sidebar-panel-toggle.fl-sidebar-dayglo-item > .next-content-panel-header-right button svg {
+    color: #00FF66 !important;
+    fill: currentColor !important;
+    opacity: 1 !important;
+    visibility: visible !important;
+}
+
+html body nav.next-sidebar .next-driver-listing > .next-sidebar-panel > .next-content-panel > .next-sidebar-panel-toggle > .next-content-panel-header-right button:hover,
+html body nav.next-sidebar .next-driver-listing > .next-sidebar-panel > .next-content-panel > .next-sidebar-panel-toggle > .next-content-panel-header-right button.dd-is-open,
+html body nav.next-sidebar .next-sidebar-panel-toggle.fl-sidebar-dayglo-item > .next-content-panel-header-right button:hover,
+html body nav.next-sidebar .next-sidebar-panel-toggle.fl-sidebar-dayglo-item > .next-content-panel-header-right button.dd-is-open {
+    background-color: #00FF66 !important;
+    border-color: #00FF66 !important;
+    color: #090D16 !important;
+}
+
+html body nav.next-sidebar .next-driver-listing > .next-sidebar-panel > .next-content-panel > .next-sidebar-panel-toggle > .next-content-panel-header-right button:hover svg,
+html body nav.next-sidebar .next-driver-listing > .next-sidebar-panel > .next-content-panel > .next-sidebar-panel-toggle > .next-content-panel-header-right button.dd-is-open svg,
+html body nav.next-sidebar .next-sidebar-panel-toggle.fl-sidebar-dayglo-item > .next-content-panel-header-right button:hover svg,
+html body nav.next-sidebar .next-sidebar-panel-toggle.fl-sidebar-dayglo-item > .next-content-panel-header-right button.dd-is-open svg {
+    color: #090D16 !important;
+}
+
+html body nav.next-sidebar .next-driver-listing > .next-sidebar-panel > .next-content-panel > .next-sidebar-panel-toggle:hover,
+html body nav.next-sidebar .next-sidebar-panel-toggle.fl-sidebar-dayglo-item:hover,
+html body nav.next-sidebar a.next-nav-item.fl-sidebar-dayglo-item:hover,
+html body nav.next-sidebar a.next-nav-item[data-sidebar-item='settings-navigator-app']:hover {
+    background-color: rgba(0, 255, 102, 0.24) !important;
+    border-color: #00FF66 !important;
+    border-left-color: #00FF66 !important;
+    color: #86EFAC !important;
+    box-shadow: 0 0 10px rgba(0, 255, 102, 0.2) !important;
+}
+
+html body nav.next-sidebar .next-driver-listing > .next-sidebar-panel > .next-content-panel > .next-sidebar-panel-toggle:hover > .next-content-panel-header-left a,
+html body nav.next-sidebar .next-driver-listing > .next-sidebar-panel > .next-content-panel > .next-sidebar-panel-toggle:hover > .next-content-panel-header-left span,
+html body nav.next-sidebar .next-driver-listing > .next-sidebar-panel > .next-content-panel > .next-sidebar-panel-toggle:hover > .next-content-panel-header-left svg,
+html body nav.next-sidebar a.next-nav-item.fl-sidebar-dayglo-item:hover svg,
+html body nav.next-sidebar a.next-nav-item[data-sidebar-item='settings-navigator-app']:hover svg {
+    color: #86EFAC !important;
+}
+
+html body nav.next-sidebar a.next-nav-item.fl-sidebar-dayglo-item.active,
+html body nav.next-sidebar a.next-nav-item[data-sidebar-item='settings-navigator-app'].active {
+    background-color: #00FF66 !important;
+    border: 1px solid #22C55E !important;
+    border-left: 3px solid #22C55E !important;
+    color: #090D16 !important;
+    font-weight: 700 !important;
+}
+
+html body nav.next-sidebar a.next-nav-item.fl-sidebar-dayglo-item.active .next-nav-item-icon-container svg,
+html body nav.next-sidebar a.next-nav-item[data-sidebar-item='settings-navigator-app'].active .next-nav-item-icon-container svg,
+html body nav.next-sidebar a.next-nav-item.fl-sidebar-dayglo-item.active svg,
+html body nav.next-sidebar a.next-nav-item[data-sidebar-item='settings-navigator-app'].active svg {
+    color: #090D16 !important;
+}
+
+/* ==========================================================================
+   6. Primary Action Buttons — Shared Day-Glo Green Brand CTA
+      (#39FF14 bg, #090D16 bold uppercase text, #2CE00D hover in Dark & Light)
+   ========================================================================== */
+
+html body .create-order-button,
+html body button.create-order-button,
+html body .btn.btn-primary:not(#ops-ask-ai-button):not(.ops-ask-ai-button),
+html body a.btn.btn-primary:not(#ops-ask-ai-button):not(.ops-ask-ai-button),
+html body .btn.fb-button-primary:not(#ops-ask-ai-button):not(.ops-ask-ai-button),
+html body a.btn.fb-button-primary:not(#ops-ask-ai-button):not(.ops-ask-ai-button),
+html body .fc-button.btn-primary,
+html body .flb--modal .flb--modal-footer button.btn.btn-primary,
+html body .flb--modal button[type='submit'],
+html body form[role='dialog'] button[type='submit'],
+html body .dispatch-grid-quick-edit-save,
+html body .dispatch-grid-email-send,
+html body .dispatch-grid-app-dispatch-confirm,
+html body .dispatch-grid-app-dispatch-assign,
+html body .dispatch-grid-payment-save,
+html body .dispatch-grid-fax-send,
+html body .ai-dispatch-btn--approve {
+    background-color: var(--fl-lime) !important;
+    border-color: var(--fl-lime) !important;
+    color: var(--fl-cta-ink) !important;
+    font-weight: 700 !important;
+    text-transform: uppercase !important;
+    letter-spacing: 0.04em !important;
+}
+
+html body .create-order-button svg,
+html body .btn.btn-primary:not(#ops-ask-ai-button):not(.ops-ask-ai-button) svg,
+html body a.btn.btn-primary:not(#ops-ask-ai-button):not(.ops-ask-ai-button) svg,
+html body .btn.fb-button-primary:not(#ops-ask-ai-button):not(.ops-ask-ai-button) svg,
+html body .flb--modal button[type='submit'] svg,
+html body form[role='dialog'] button[type='submit'] svg,
+html body .ai-dispatch-btn--approve svg {
+    color: var(--fl-cta-ink) !important;
+}
+
+html body .create-order-button:hover:not(:disabled),
+html body button.create-order-button:hover:not(:disabled),
+html body .btn.btn-primary:not(#ops-ask-ai-button):not(.ops-ask-ai-button):hover:not(:disabled),
+html body a.btn.btn-primary:not(#ops-ask-ai-button):not(.ops-ask-ai-button):hover:not(:disabled),
+html body .btn.fb-button-primary:not(#ops-ask-ai-button):not(.ops-ask-ai-button):hover:not(:disabled),
+html body a.btn.fb-button-primary:not(#ops-ask-ai-button):not(.ops-ask-ai-button):hover:not(:disabled),
+html body .fc-button.btn-primary:hover:not(:disabled),
+html body .flb--modal .flb--modal-footer button.btn.btn-primary:hover:not(:disabled),
+html body .flb--modal button[type='submit']:hover:not(:disabled),
+html body form[role='dialog'] button[type='submit']:hover:not(:disabled),
+html body .dispatch-grid-quick-edit-save:hover:not(:disabled),
+html body .dispatch-grid-email-send:hover:not(:disabled),
+html body .dispatch-grid-app-dispatch-confirm:hover:not(:disabled),
+html body .dispatch-grid-app-dispatch-assign:hover:not(:disabled),
+html body .dispatch-grid-payment-save:hover:not(:disabled),
+html body .dispatch-grid-fax-send:hover:not(:disabled),
+html body .ai-dispatch-btn--approve:hover:not(:disabled) {
+    background-color: var(--fl-lime-hover) !important;
+    border-color: var(--fl-lime-hover) !important;
+    color: var(--fl-cta-ink) !important;
+}
+
+/* Default / neutral buttons (consistent dark surface across shell & modals) */
+html body .btn.btn-default:not(#ops-ask-ai-button):not(.ops-ask-ai-button),
+html body a.btn.btn-default,
+html body .fc-button.btn-default,
+html body .ui-full-calendar .fc-button.btn-default {
+    background-color: var(--fl-bg-input) !important;
+    border-color: var(--fl-border) !important;
+    color: var(--fl-text-primary) !important;
+}
+
+html body .btn.btn-default:not(#ops-ask-ai-button):not(.ops-ask-ai-button):hover:not(:disabled),
+html body a.btn.btn-default:hover:not(:disabled),
+html body .fc-button.btn-default:hover:not(:disabled),
+html body .ui-full-calendar .fc-button.btn-default:hover:not(:disabled) {
+    background-color: #243047 !important;
+    border-color: #334155 !important;
+    color: var(--fl-text-primary) !important;
+}
+
+/* ==========================================================================
+   7. Dispatch Grid Header Bar, Column Header Row (`thead`), Drawers & Modals
+      (Identical dark obsidian chrome & exact padding in both Dark & Light Mode;
+       only `tbody` ride rows below `thead` switch between Dark & Light Mode)
+   ========================================================================== */
+
+/* Dispatch Grid header bar & filter/date controls (identical in both modes) */
+html body .dispatch-grid-toolbar {
+    background-color: var(--fl-bg-surface) !important;
+    border: 1px solid var(--fl-border) !important;
+    color: var(--fl-text-primary) !important;
+    box-shadow: none !important;
+}
+
+html body .dispatch-grid-wrapper .dispatch-grid-toolbar p,
+html body .dispatch-grid-toolbar p,
+html body .dispatch-grid-toolbar p.text-gray-500 {
+    color: #94A3B8 !important;
+    opacity: 1 !important;
+}
+
+html body .dispatch-grid-toolbar .bg-blue-50 {
+    background-color: var(--fl-bg-input) !important;
+    border-color: var(--fl-border) !important;
+    color: var(--fl-lime) !important;
+}
+
+/* Dispatch Grid quick status filter bar: uniform dark inactive chips, preserve active stage colors */
+html body .dispatch-grid-toolbar .bg-gray-100 {
+    background-color: var(--fl-bg-canvas) !important;
+    border-color: var(--fl-border) !important;
+    gap: 0.25rem;
+}
+
+html body .dispatch-grid-toolbar .bg-gray-100 > button {
+    text-transform: uppercase !important;
+    border: 1px solid transparent;
+}
+
+html body .dispatch-grid-toolbar .bg-gray-100 > button.text-gray-600 {
+    background-color: #131A29 !important;
+    border: 1px solid #1E293B !important;
+    color: #94A3B8 !important;
+}
+
+html body .dispatch-grid-toolbar .bg-gray-100 > button.text-gray-600:hover {
+    background-color: #182134 !important;
+    border-color: #334155 !important;
+    color: var(--fl-text-primary) !important;
+}
+
+html body .dispatch-grid-toolbar .bg-gray-100 > button.text-gray-600 > span.bg-white {
+    background-color: var(--fl-bg-input) !important;
+    border-color: var(--fl-border) !important;
+    color: #94A3B8 !important;
+}
+
+/* Active Dispatch Grid milestone filter pills harmonized with 7-stage palette */
+html body .dispatch-grid-toolbar .bg-gray-100 > button:nth-child(2):not(.text-gray-600) {
+    background-color: rgba(56, 189, 248, 0.14) !important;
+    border-color: #38BDF8 !important;
+    color: #38BDF8 !important;
+}
+
+html body .dispatch-grid-toolbar .bg-gray-100 > button:nth-child(3):not(.text-gray-600) {
+    background-color: rgba(129, 140, 248, 0.16) !important;
+    border-color: #818CF8 !important;
+    color: #818CF8 !important;
+}
+
+html body .dispatch-grid-toolbar .bg-gray-100 > button:nth-child(4):not(.text-gray-600) {
+    background-color: rgba(251, 191, 36, 0.16) !important;
+    border-color: #FBBF24 !important;
+    color: #FBBF24 !important;
+}
+
+html body .dispatch-grid-toolbar .bg-gray-100 > button:nth-child(5):not(.text-gray-600) {
+    background-color: rgba(45, 212, 191, 0.16) !important;
+    border-color: #2DD4BF !important;
+    color: #2DD4BF !important;
+}
+
+html body .dispatch-grid-toolbar .bg-gray-100 > button:nth-child(6):not(.text-gray-600) {
+    background-color: rgba(251, 146, 60, 0.18) !important;
+    border-color: #FB923C !important;
+    color: #FB923C !important;
+}
+
+html body .dispatch-grid-toolbar .bg-gray-100 > button:nth-child(7):not(.text-gray-600) {
+    background-color: rgba(34, 197, 94, 0.16) !important;
+    border-color: #22C55E !important;
+    color: #22C55E !important;
+}
+
+html body .dispatch-grid-toolbar .bg-gray-100 > button:nth-child(8):not(.text-gray-600) {
+    background-color: rgba(248, 113, 113, 0.14) !important;
+    border-color: #F87171 !important;
+    color: #F87171 !important;
+}
+
+/* Dispatch Grid date controls & calendar popover (identical in both modes) */
+html body .dispatch-grid-date-trigger,
+html body .dispatch-grid-day-stepper,
+html body .dispatch-grid-all-dates:not([aria-pressed='true']) {
+    background-color: var(--fl-bg-input) !important;
+    border-color: var(--fl-border) !important;
+    color: var(--fl-text-primary) !important;
+}
+
+html body .dispatch-grid-date-trigger span.text-gray-900 {
+    color: var(--fl-text-primary) !important;
+}
+
+html body .dispatch-grid-day-stepper .dispatch-grid-prev-day,
+html body .dispatch-grid-day-stepper .dispatch-grid-next-day,
+html body .dispatch-grid-day-stepper .dispatch-grid-today:not([aria-pressed='true']) {
+    color: var(--fl-text-muted) !important;
+    border-color: var(--fl-border) !important;
+}
+
+html body .dispatch-grid-day-stepper .dispatch-grid-prev-day:hover,
+html body .dispatch-grid-day-stepper .dispatch-grid-next-day:hover,
+html body .dispatch-grid-day-stepper .dispatch-grid-today:not([aria-pressed='true']):hover,
+html body .dispatch-grid-all-dates:not([aria-pressed='true']):hover {
+    background-color: var(--fl-bg-surface) !important;
+    color: var(--fl-text-primary) !important;
+}
+
+html body .dispatch-grid-day-stepper .dispatch-grid-today[aria-pressed='true'],
+html body .dispatch-grid-all-dates[aria-pressed='true'] {
+    background-color: var(--fl-lime-soft) !important;
+    border-color: var(--fl-lime) !important;
+    color: var(--fl-lime) !important;
+    font-weight: 600 !important;
+}
+
+html body .dispatch-grid-calendar {
+    background-color: var(--fl-bg-surface) !important;
+    border-color: var(--fl-border) !important;
+    color: var(--fl-text-primary) !important;
+}
+
+html body .dispatch-grid-calendar .text-gray-900,
+html body .dispatch-grid-calendar .text-gray-800 {
+    color: var(--fl-text-primary) !important;
+}
+
+html body .dispatch-grid-calendar .text-gray-500,
+html body .dispatch-grid-calendar .text-gray-600,
+html body .dispatch-grid-calendar .text-gray-400 {
+    color: var(--fl-text-muted) !important;
+}
+
+html body .dispatch-grid-calendar .text-gray-300 {
+    color: #475569 !important;
+}
+
+html body .dispatch-grid-calendar .border-gray-100 {
+    border-color: var(--fl-border) !important;
+}
+
+html body .dispatch-grid-calendar-day[aria-pressed='true'] {
+    background-color: var(--fl-lime) !important;
+    color: var(--fl-bg-canvas) !important;
+}
+
+html body .dispatch-grid-calendar-day:not([aria-pressed='true']):hover {
+    background-color: var(--fl-bg-input) !important;
+}
+
+/* Dispatch Grid table outer border & sticky column header row (`thead`) — identical in both modes */
+html body .dispatch-grid-table-container {
+    border: 1px solid var(--fl-border) !important;
+    box-shadow: none !important;
+}
+
+html.dark body .dispatch-grid-table-container,
+html.dark body .dispatch-grid-table-container > table,
+html.dark body .dispatch-grid-table-container tbody {
+    background-color: var(--fl-bg-surface) !important;
+}
+
+html body .dispatch-grid-thead,
+html body .dispatch-grid-table-container thead,
+html body .dispatch-grid-thead tr,
+html body .dispatch-grid-table-container thead tr {
+    background-color: #0E1422 !important;
+    border-bottom: 1px solid var(--fl-border) !important;
+    border-left: 4px solid #0E1422 !important;
+}
+
+html body .dispatch-grid-th,
+html body .dispatch-grid-thead th,
+html body .dispatch-grid-table-container thead th {
+    background-color: #0E1422 !important;
+    color: var(--fl-text-muted) !important;
+    text-transform: uppercase !important;
+    border-bottom: 1px solid var(--fl-border) !important;
+    border-right: none !important;
+}
+
+html body .dispatch-grid-thead th:first-child,
+html body .dispatch-grid-table-container thead th:first-child {
+    border-left: 4px solid #0E1422 !important;
+}
+
+/* Dispatch Grid dark rows: base surface & subtle row dividers (overridden per stage below) */
+html.dark body .dispatch-grid-table-container tbody tr.dispatch-grid-row {
+    background-color: var(--fl-bg-surface) !important;
+    border-bottom: 1px solid rgba(148, 163, 184, 0.14) !important;
+    border-left: 4px solid #38BDF8 !important;
+    color: var(--fl-text-primary) !important;
+}
+
+html.dark body .dispatch-grid-table-container tbody tr.dispatch-grid-row:not([data-status]):hover {
+    background-color: #182134 !important;
+}
+
+html.dark body .dispatch-grid-table-container tbody tr.dispatch-grid-row > td {
+    background-color: transparent !important;
+    border-bottom: 1px solid rgba(148, 163, 184, 0.14) !important;
+    border-color: rgba(148, 163, 184, 0.14) !important;
+    color: var(--fl-text-primary) !important;
+    text-transform: none !important;
+}
+
+/* Readable mixed case on Passenger (col 2) and Pickup/Dropoff Route (col 7) cells */
+html.dark body .dispatch-grid-table-container tbody tr.dispatch-grid-row > td:nth-child(2),
+html.dark body .dispatch-grid-table-container tbody tr.dispatch-grid-row > td:nth-child(2) *,
+html.dark body .dispatch-grid-table-container tbody tr.dispatch-grid-row > td:nth-child(7),
+html.dark body .dispatch-grid-table-container tbody tr.dispatch-grid-row > td:nth-child(7) * {
+    text-transform: none !important;
+}
+
+html.dark body .dispatch-grid-table-container tbody tr.dispatch-grid-row .text-gray-950 {
+    color: var(--fl-text-primary) !important;
+}
+
+html.dark body .dispatch-grid-table-container tbody tr.dispatch-grid-row .text-gray-800,
+html.dark body .dispatch-grid-table-container tbody tr.dispatch-grid-row .text-gray-700,
+html.dark body .dispatch-grid-table-container tbody tr.dispatch-grid-row .text-blue-900:not(a) {
+    color: var(--fl-text-muted) !important;
+}
+
+html.dark body .dispatch-grid-table-container tbody tr.dispatch-grid-row .dispatch-grid-series-badge {
+    color: #38BDF8 !important;
+}
+
+html.dark body .dispatch-grid-table-container tbody tr.dispatch-grid-row .text-amber-600 {
+    color: #FBBF24 !important;
+}
+
+/* AI row highlight in dark slate */
+html.dark body .dispatch-grid-table-container tbody tr.dispatch-grid-row.dispatch-grid-row--ai-highlight {
+    outline: 2px solid var(--fl-lime) !important;
+    outline-offset: -2px;
+}
+
+html.dark body .dispatch-grid-table-container tbody tr.dispatch-grid-row.dispatch-grid-row--ai-highlight > td {
+    background-color: var(--fl-lime-soft) !important;
+}
+
+/* Chauffeur Unassigned badge (replaces bright white pill; keeps uppercase) */
+html.dark body .dispatch-grid-table-container tbody tr.dispatch-grid-row td span.bg-white:not([data-status]) {
+    background-color: rgba(148, 163, 184, 0.15) !important;
+    color: var(--fl-text-muted) !important;
+    border: 1px solid rgba(148, 163, 184, 0.45) !important;
+    box-shadow: none !important;
+    text-transform: uppercase !important;
+}
+
+/* Status badges always stay uppercase with a crisp matching stage dot */
+html.dark body .dispatch-grid-table-container tbody tr.dispatch-grid-row span[data-status] {
+    text-transform: uppercase !important;
+    gap: 0.35rem;
+}
+
+html.dark body .dispatch-grid-table-container tbody tr.dispatch-grid-row span[data-status]::before {
+    content: '';
+    display: inline-block;
+    width: 0.375rem;
+    height: 0.375rem;
+    border-radius: 9999px;
+    background-color: currentColor;
+    flex-shrink: 0;
+}
+
+/* 7 Canonical Status Full-Row Translucent Washes, 4px Left Accent Stripes,
+   Brightened Hover States & Matching Dark-Mode Status Dots/Pills */
+
+/* 1. Created: Sky Blue (#38BDF8, wash 0.10 -> hover 0.18) */
+html.dark body .dispatch-grid-table-container tbody tr.dispatch-grid-row.bg-slate-200,
+html.dark body .dispatch-grid-table-container tbody tr.dispatch-grid-row[data-status='created'],
+html.dark body .dispatch-grid-table-container tbody tr.dispatch-grid-row[data-status='draft'],
+html.dark body .dispatch-grid-table-container tbody tr.dispatch-grid-row[data-status='pending'],
+html.dark body .dispatch-grid-table-container tbody tr.dispatch-grid-row[data-status='unassigned'] {
+    background-color: rgba(56, 189, 248, 0.10) !important;
+    border-left: 4px solid #38BDF8 !important;
+}
+
+html.dark body .dispatch-grid-table-container tbody tr.dispatch-grid-row.bg-slate-200 > td:first-child,
+html.dark body .dispatch-grid-table-container tbody tr.dispatch-grid-row[data-status='created'] > td:first-child,
+html.dark body .dispatch-grid-table-container tbody tr.dispatch-grid-row[data-status='draft'] > td:first-child,
+html.dark body .dispatch-grid-table-container tbody tr.dispatch-grid-row[data-status='pending'] > td:first-child,
+html.dark body .dispatch-grid-table-container tbody tr.dispatch-grid-row[data-status='unassigned'] > td:first-child {
+    border-left: 4px solid #38BDF8 !important;
+}
+
+html.dark body .dispatch-grid-table-container tbody tr.dispatch-grid-row.bg-slate-200:hover,
+html.dark body .dispatch-grid-table-container tbody tr.dispatch-grid-row[data-status='created']:hover,
+html.dark body .dispatch-grid-table-container tbody tr.dispatch-grid-row[data-status='draft']:hover,
+html.dark body .dispatch-grid-table-container tbody tr.dispatch-grid-row[data-status='pending']:hover,
+html.dark body .dispatch-grid-table-container tbody tr.dispatch-grid-row[data-status='unassigned']:hover {
+    background-color: rgba(56, 189, 248, 0.18) !important;
+}
+
+html.dark body .dispatch-grid-table-container tbody tr.dispatch-grid-row span[data-status='created'],
+html.dark body .dispatch-grid-table-container tbody tr.dispatch-grid-row span[data-status='draft'],
+html.dark body .dispatch-grid-table-container tbody tr.dispatch-grid-row span[data-status='pending'],
+html.dark body .dispatch-grid-table-container tbody tr.dispatch-grid-row span[data-status='unassigned'],
+html.dark body .ai-dispatch-status[data-status='created'],
+html.dark body .ai-dispatch-status[data-status='draft'],
+html.dark body .ai-dispatch-status[data-status='pending'],
+html.dark body .ai-dispatch-status[data-status='unassigned'] {
+    background-color: rgba(56, 189, 248, 0.16) !important;
+    color: #38BDF8 !important;
+    border: 1px solid #38BDF8 !important;
+    box-shadow: none !important;
+}
+
+/* 2. Dispatched: Indigo (#818CF8, wash 0.15 -> hover 0.24) */
+html.dark body .dispatch-grid-table-container tbody tr.dispatch-grid-row.bg-blue-200,
+html.dark body .dispatch-grid-table-container tbody tr.dispatch-grid-row[data-status='dispatched'] {
+    background-color: rgba(129, 140, 248, 0.15) !important;
+    border-left: 4px solid #818CF8 !important;
+}
+
+html.dark body .dispatch-grid-table-container tbody tr.dispatch-grid-row.bg-blue-200 > td:first-child,
+html.dark body .dispatch-grid-table-container tbody tr.dispatch-grid-row[data-status='dispatched'] > td:first-child {
+    border-left: 4px solid #818CF8 !important;
+}
+
+html.dark body .dispatch-grid-table-container tbody tr.dispatch-grid-row.bg-blue-200:hover,
+html.dark body .dispatch-grid-table-container tbody tr.dispatch-grid-row[data-status='dispatched']:hover {
+    background-color: rgba(129, 140, 248, 0.24) !important;
+}
+
+html.dark body .dispatch-grid-table-container tbody tr.dispatch-grid-row span[data-status='dispatched'],
+html.dark body .ai-dispatch-status[data-status='dispatched'] {
+    background-color: rgba(129, 140, 248, 0.18) !important;
+    color: #818CF8 !important;
+    border: 1px solid #818CF8 !important;
+    box-shadow: none !important;
+}
+
+/* 3. En Route / Started: Amber/Gold (#FBBF24, wash 0.17 -> hover 0.26) */
+html.dark body .dispatch-grid-table-container tbody tr.dispatch-grid-row.bg-amber-200,
+html.dark body .dispatch-grid-table-container tbody tr.dispatch-grid-row[data-status='enroute'],
+html.dark body .dispatch-grid-table-container tbody tr.dispatch-grid-row[data-status='enroute_pickup'],
+html.dark body .dispatch-grid-table-container tbody tr.dispatch-grid-row[data-status='driver_enroute'],
+html.dark body .dispatch-grid-table-container tbody tr.dispatch-grid-row[data-status='en_route'],
+html.dark body .dispatch-grid-table-container tbody tr.dispatch-grid-row[data-status='started'] {
+    background-color: rgba(251, 191, 36, 0.17) !important;
+    border-left: 4px solid #FBBF24 !important;
+}
+
+html.dark body .dispatch-grid-table-container tbody tr.dispatch-grid-row.bg-amber-200 > td:first-child,
+html.dark body .dispatch-grid-table-container tbody tr.dispatch-grid-row[data-status='enroute'] > td:first-child,
+html.dark body .dispatch-grid-table-container tbody tr.dispatch-grid-row[data-status='enroute_pickup'] > td:first-child,
+html.dark body .dispatch-grid-table-container tbody tr.dispatch-grid-row[data-status='driver_enroute'] > td:first-child,
+html.dark body .dispatch-grid-table-container tbody tr.dispatch-grid-row[data-status='en_route'] > td:first-child,
+html.dark body .dispatch-grid-table-container tbody tr.dispatch-grid-row[data-status='started'] > td:first-child {
+    border-left: 4px solid #FBBF24 !important;
+}
+
+html.dark body .dispatch-grid-table-container tbody tr.dispatch-grid-row.bg-amber-200:hover,
+html.dark body .dispatch-grid-table-container tbody tr.dispatch-grid-row[data-status='enroute']:hover,
+html.dark body .dispatch-grid-table-container tbody tr.dispatch-grid-row[data-status='enroute_pickup']:hover,
+html.dark body .dispatch-grid-table-container tbody tr.dispatch-grid-row[data-status='driver_enroute']:hover,
+html.dark body .dispatch-grid-table-container tbody tr.dispatch-grid-row[data-status='en_route']:hover,
+html.dark body .dispatch-grid-table-container tbody tr.dispatch-grid-row[data-status='started']:hover {
+    background-color: rgba(251, 191, 36, 0.26) !important;
+}
+
+html.dark body .dispatch-grid-table-container tbody tr.dispatch-grid-row span[data-status='enroute'],
+html.dark body .dispatch-grid-table-container tbody tr.dispatch-grid-row span[data-status='enroute_pickup'],
+html.dark body .dispatch-grid-table-container tbody tr.dispatch-grid-row span[data-status='driver_enroute'],
+html.dark body .dispatch-grid-table-container tbody tr.dispatch-grid-row span[data-status='en_route'],
+html.dark body .dispatch-grid-table-container tbody tr.dispatch-grid-row span[data-status='started'],
+html.dark body .ai-dispatch-status[data-status='enroute'],
+html.dark body .ai-dispatch-status[data-status='enroute_pickup'],
+html.dark body .ai-dispatch-status[data-status='driver_enroute'],
+html.dark body .ai-dispatch-status[data-status='en_route'],
+html.dark body .ai-dispatch-status[data-status='started'] {
+    background-color: rgba(251, 191, 36, 0.18) !important;
+    color: #FBBF24 !important;
+    border: 1px solid #FBBF24 !important;
+    box-shadow: none !important;
+}
+
+/* 4. On Location: Teal/Cyan (#2DD4BF, wash 0.17 -> hover 0.26) */
+html.dark body .dispatch-grid-table-container tbody tr.dispatch-grid-row.bg-purple-200,
+html.dark body .dispatch-grid-table-container tbody tr.dispatch-grid-row[data-status='on_location'],
+html.dark body .dispatch-grid-table-container tbody tr.dispatch-grid-row[data-status='arrived'] {
+    background-color: rgba(45, 212, 191, 0.17) !important;
+    border-left: 4px solid #2DD4BF !important;
+}
+
+html.dark body .dispatch-grid-table-container tbody tr.dispatch-grid-row.bg-purple-200 > td:first-child,
+html.dark body .dispatch-grid-table-container tbody tr.dispatch-grid-row[data-status='on_location'] > td:first-child,
+html.dark body .dispatch-grid-table-container tbody tr.dispatch-grid-row[data-status='arrived'] > td:first-child {
+    border-left: 4px solid #2DD4BF !important;
+}
+
+html.dark body .dispatch-grid-table-container tbody tr.dispatch-grid-row.bg-purple-200:hover,
+html.dark body .dispatch-grid-table-container tbody tr.dispatch-grid-row[data-status='on_location']:hover,
+html.dark body .dispatch-grid-table-container tbody tr.dispatch-grid-row[data-status='arrived']:hover {
+    background-color: rgba(45, 212, 191, 0.26) !important;
+}
+
+html.dark body .dispatch-grid-table-container tbody tr.dispatch-grid-row span[data-status='on_location'],
+html.dark body .dispatch-grid-table-container tbody tr.dispatch-grid-row span[data-status='arrived'],
+html.dark body .ai-dispatch-status[data-status='on_location'],
+html.dark body .ai-dispatch-status[data-status='arrived'] {
+    background-color: rgba(45, 212, 191, 0.18) !important;
+    color: #2DD4BF !important;
+    border: 1px solid #2DD4BF !important;
+    box-shadow: none !important;
+}
+
+/* 5. POB: Warm Orange (#FB923C, wash 0.19 -> hover 0.28)
+   Note: `:not([data-status='started'])` prevents bg-orange-200 from overriding `started` (Amber) */
+html.dark body .dispatch-grid-table-container tbody tr.dispatch-grid-row.bg-orange-200:not([data-status='started']),
+html.dark body .dispatch-grid-table-container tbody tr.dispatch-grid-row[data-status='pob'],
+html.dark body .dispatch-grid-table-container tbody tr.dispatch-grid-row[data-status='passenger_on_board'],
+html.dark body .dispatch-grid-table-container tbody tr.dispatch-grid-row[data-status='in_progress'] {
+    background-color: rgba(251, 146, 60, 0.19) !important;
+    border-left: 4px solid #FB923C !important;
+}
+
+html.dark body .dispatch-grid-table-container tbody tr.dispatch-grid-row.bg-orange-200:not([data-status='started']) > td:first-child,
+html.dark body .dispatch-grid-table-container tbody tr.dispatch-grid-row[data-status='pob'] > td:first-child,
+html.dark body .dispatch-grid-table-container tbody tr.dispatch-grid-row[data-status='passenger_on_board'] > td:first-child,
+html.dark body .dispatch-grid-table-container tbody tr.dispatch-grid-row[data-status='in_progress'] > td:first-child {
+    border-left: 4px solid #FB923C !important;
+}
+
+html.dark body .dispatch-grid-table-container tbody tr.dispatch-grid-row.bg-orange-200:not([data-status='started']):hover,
+html.dark body .dispatch-grid-table-container tbody tr.dispatch-grid-row[data-status='pob']:hover,
+html.dark body .dispatch-grid-table-container tbody tr.dispatch-grid-row[data-status='passenger_on_board']:hover,
+html.dark body .dispatch-grid-table-container tbody tr.dispatch-grid-row[data-status='in_progress']:hover {
+    background-color: rgba(251, 146, 60, 0.28) !important;
+}
+
+html.dark body .dispatch-grid-table-container tbody tr.dispatch-grid-row span[data-status='pob'],
+html.dark body .dispatch-grid-table-container tbody tr.dispatch-grid-row span[data-status='passenger_on_board'],
+html.dark body .dispatch-grid-table-container tbody tr.dispatch-grid-row span[data-status='in_progress'],
+html.dark body .ai-dispatch-status[data-status='pob'],
+html.dark body .ai-dispatch-status[data-status='passenger_on_board'],
+html.dark body .ai-dispatch-status[data-status='in_progress'] {
+    background-color: rgba(251, 146, 60, 0.20) !important;
+    color: #FB923C !important;
+    border: 1px solid #FB923C !important;
+    box-shadow: none !important;
+}
+
+/* 6. Completed: Day-Glo / Emerald Green (#22C55E, wash 0.15 -> hover 0.24) */
+html.dark body .dispatch-grid-table-container tbody tr.dispatch-grid-row.bg-emerald-200,
+html.dark body .dispatch-grid-table-container tbody tr.dispatch-grid-row[data-status='completed'] {
+    background-color: rgba(34, 197, 94, 0.15) !important;
+    border-left: 4px solid #22C55E !important;
+}
+
+html.dark body .dispatch-grid-table-container tbody tr.dispatch-grid-row.bg-emerald-200 > td:first-child,
+html.dark body .dispatch-grid-table-container tbody tr.dispatch-grid-row[data-status='completed'] > td:first-child {
+    border-left: 4px solid #22C55E !important;
+}
+
+html.dark body .dispatch-grid-table-container tbody tr.dispatch-grid-row.bg-emerald-200:hover,
+html.dark body .dispatch-grid-table-container tbody tr.dispatch-grid-row[data-status='completed']:hover {
+    background-color: rgba(34, 197, 94, 0.24) !important;
+}
+
+html.dark body .dispatch-grid-table-container tbody tr.dispatch-grid-row span[data-status='completed'],
+html.dark body .ai-dispatch-status[data-status='completed'] {
+    background-color: rgba(34, 197, 94, 0.18) !important;
+    color: #22C55E !important;
+    border: 1px solid #22C55E !important;
+    box-shadow: none !important;
+}
+
+/* 7. Canceled: Rose / Red (#F87171, wash 0.12 -> hover 0.20, slightly muted text) */
+html.dark body .dispatch-grid-table-container tbody tr.dispatch-grid-row.bg-rose-200,
+html.dark body .dispatch-grid-table-container tbody tr.dispatch-grid-row[data-status='canceled'],
+html.dark body .dispatch-grid-table-container tbody tr.dispatch-grid-row[data-status='cancelled'] {
+    background-color: rgba(248, 113, 113, 0.12) !important;
+    border-left: 4px solid #F87171 !important;
+    color: #CBD5E1 !important;
+}
+
+html.dark body .dispatch-grid-table-container tbody tr.dispatch-grid-row.bg-rose-200 > td:first-child,
+html.dark body .dispatch-grid-table-container tbody tr.dispatch-grid-row[data-status='canceled'] > td:first-child,
+html.dark body .dispatch-grid-table-container tbody tr.dispatch-grid-row[data-status='cancelled'] > td:first-child {
+    border-left: 4px solid #F87171 !important;
+}
+
+html.dark body .dispatch-grid-table-container tbody tr.dispatch-grid-row.bg-rose-200 > td,
+html.dark body .dispatch-grid-table-container tbody tr.dispatch-grid-row[data-status='canceled'] > td,
+html.dark body .dispatch-grid-table-container tbody tr.dispatch-grid-row[data-status='cancelled'] > td,
+html.dark body .dispatch-grid-table-container tbody tr.dispatch-grid-row.bg-rose-200 .text-gray-950,
+html.dark body .dispatch-grid-table-container tbody tr.dispatch-grid-row[data-status='canceled'] .text-gray-950,
+html.dark body .dispatch-grid-table-container tbody tr.dispatch-grid-row[data-status='cancelled'] .text-gray-950 {
+    color: #CBD5E1 !important;
+}
+
+html.dark body .dispatch-grid-table-container tbody tr.dispatch-grid-row.bg-rose-200:hover,
+html.dark body .dispatch-grid-table-container tbody tr.dispatch-grid-row[data-status='canceled']:hover,
+html.dark body .dispatch-grid-table-container tbody tr.dispatch-grid-row[data-status='cancelled']:hover {
+    background-color: rgba(248, 113, 113, 0.20) !important;
+}
+
+html.dark body .dispatch-grid-table-container tbody tr.dispatch-grid-row span[data-status='canceled'],
+html.dark body .dispatch-grid-table-container tbody tr.dispatch-grid-row span[data-status='cancelled'],
+html.dark body .ai-dispatch-status[data-status='canceled'],
+html.dark body .ai-dispatch-status[data-status='cancelled'] {
+    background-color: rgba(248, 113, 113, 0.16) !important;
+    color: #F87171 !important;
+    border: 1px solid #F87171 !important;
+    box-shadow: none !important;
+}
+
+/* Dispatch Grid empty state row */
+html.dark body .dispatch-grid-table-container tbody tr:not(.dispatch-grid-row):not([data-status]) td {
+    background-color: var(--fl-bg-surface) !important;
+    color: var(--fl-text-muted) !important;
+}
+
+html.dark body .dispatch-grid-table-container tbody tr:not(.dispatch-grid-row):not([data-status]) .text-gray-900 {
+    color: var(--fl-text-primary) !important;
+}
+
+html.dark body .dispatch-grid-table-container tbody tr:not(.dispatch-grid-row):not([data-status]) .bg-gray-100 {
+    background-color: var(--fl-bg-input) !important;
+    border-color: var(--fl-border) !important;
+}
+
+/* Standard Fleetbase tables (Table view, Drivers, Vehicles, Contacts, etc.) */
+html.dark body .next-table-wrapper,
+html.dark body .table-wrapper table tbody,
+html.dark body .table-wrapper.table-boxed table,
+html.dark body .next-pagination-row,
+html.dark body .next-table-wrapper .tfoot-row,
+html.dark body .next-table-wrapper table tfoot tr td {
+    background-color: var(--fl-bg-surface) !important;
+    border-color: var(--fl-border) !important;
+    color: var(--fl-text-primary) !important;
+}
+
+html.dark body .next-table-wrapper table thead tr th,
+html.dark body .table-wrapper table thead tr th,
+html.dark body .next-table-wrapper table thead th.is-sticky {
+    background-color: var(--fl-bg-surface) !important;
+    color: var(--fl-text-muted) !important;
+    border-color: var(--fl-border) !important;
+}
+
+html.dark body .next-table-wrapper table tbody tr:not(.dispatch-grid-row):not([data-status]) td,
+html.dark body .table-wrapper table tbody tr:not(.dispatch-grid-row):not([data-status]) td,
+html.dark body .next-table-wrapper table tbody td.is-sticky {
+    background-color: var(--fl-bg-surface) !important;
+    border-color: var(--fl-border) !important;
+    color: var(--fl-text-primary) !important;
+}
+
+html.dark body .next-table-wrapper table tbody tr:not(.dispatch-grid-row):not([data-status]):hover td,
+html.dark body .table-wrapper.table-fluid table tbody tr:not(.dispatch-grid-row):not([data-status]):not(.is-selected):hover td,
+html.dark body .next-table-wrapper table tbody tr:hover td.is-sticky {
+    background-color: var(--fl-bg-input) !important;
+    color: var(--fl-text-primary) !important;
+}
+
+html.dark body .next-table-wrapper .tfoot-row > td,
+html.dark body .table-wrapper.table-fluid .lt-foot-wrap {
+    background-color: var(--fl-bg-surface) !important;
+    border-color: var(--fl-border) !important;
+    color: var(--fl-text-muted) !important;
+}
+
+/* Kanban Columns & Cards — unified 7-stage obsidian palette
+   (beats fleetops-engine.css legacy gradients/top-borders and badge.css defaults) */
+html.dark body .kanban-board .kanban-board-header {
+    background-color: var(--fl-bg-surface) !important;
+    border-color: var(--fl-border) !important;
+}
+
+html.dark body .kanban-board .kanban-column,
+html.dark body .kanban-board .kanban-column[data-column-id] {
+    background: var(--fl-bg-surface) !important;
+    background-color: var(--fl-bg-surface) !important;
+    border: 1px solid var(--fl-border) !important;
+    color: var(--fl-text-primary) !important;
+    overflow: hidden;
+}
+
+html.dark body .kanban-board .kanban-column-header {
+    border-bottom: 1px solid var(--fl-border) !important;
+    border-top-left-radius: 0.45rem;
+    border-top-right-radius: 0.45rem;
+}
+
+html.dark body .kanban-board .kanban-column-footer {
+    border-color: var(--fl-border) !important;
+}
+
+html.dark body .kanban-board .kanban-column-title {
+    display: inline-flex;
+    align-items: center;
+    color: var(--fl-text-primary) !important;
+}
+
+html.dark body .kanban-board .kanban-column[data-column-id] .kanban-column-title::before {
+    content: '';
+    display: inline-block;
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 9999px;
+    margin-right: 0.5rem;
+    flex-shrink: 0;
+    background-color: #38BDF8;
+}
+
+html.dark body .kanban-board .kanban-card-title {
+    color: var(--fl-text-primary) !important;
+}
+
+html.dark body .kanban-board .kanban-column-count {
+    background-color: var(--fl-bg-input) !important;
+    border: 1px solid var(--fl-border) !important;
+    color: var(--fl-text-muted) !important;
+    font-weight: 700 !important;
+}
+
+html.dark body .kanban-board .kanban-card {
+    background-color: var(--fl-bg-surface) !important;
+    border: 1px solid var(--fl-border) !important;
+    border-left: 4px solid #38BDF8 !important;
+    color: var(--fl-text-primary) !important;
+    overflow: hidden !important;
+}
+
+html.dark body .kanban-board .kanban-card:hover {
+    background-color: #182134 !important;
+}
+
+/* Replace legacy top border on kanban-card-content with unified 4px card left border */
+html.dark body .kanban-board .kanban-card .kanban-card-content,
+html.dark body .kanban-board .kanban-column[data-column-id] .kanban-card .kanban-card-content {
+    border-top: 0 none transparent !important;
+    border-top-width: 0 !important;
+    border-top-color: transparent !important;
+}
+
+html.dark body .kanban-board .kanban-card .kanban-card-content .border-b,
+html.dark body .kanban-board .kanban-card .kanban-card-content .border-t {
+    border-color: var(--fl-border) !important;
+}
+
+html.dark body .kanban-board .kanban-card-description,
+html.dark body .kanban-board .kanban-empty-text {
+    color: var(--fl-text-muted) !important;
+}
+
+html.dark body .kanban-board .kanban-add-card-button {
+    background-color: transparent !important;
+    border-color: var(--fl-border) !important;
+    color: var(--fl-text-muted) !important;
+}
+
+html.dark body .kanban-board .kanban-add-card-button:hover {
+    background-color: var(--fl-bg-input) !important;
+    border-color: var(--fl-lime-border) !important;
+    color: var(--fl-text-primary) !important;
+}
+
+/* 1. Kanban Created: #38BDF8 (Sky Blue) */
+html.dark body .kanban-board .kanban-column[data-column-id='created'],
+html.dark body .kanban-board .kanban-column[data-column-id='draft'],
+html.dark body .kanban-board .kanban-column[data-column-id='pending'],
+html.dark body .kanban-board .kanban-column[data-column-id='unassigned'] {
+    border-top: 3px solid #38BDF8 !important;
+}
+
+html.dark body .kanban-board .kanban-column[data-column-id='created'] > .kanban-column-header,
+html.dark body .kanban-board .kanban-column[data-column-id='draft'] > .kanban-column-header,
+html.dark body .kanban-board .kanban-column[data-column-id='pending'] > .kanban-column-header,
+html.dark body .kanban-board .kanban-column[data-column-id='unassigned'] > .kanban-column-header {
+    background-color: rgba(56, 189, 248, 0.14) !important;
+    border-bottom: 1px solid rgba(56, 189, 248, 0.45) !important;
+}
+
+html.dark body .kanban-board .kanban-column[data-column-id='created'] .kanban-column-title,
+html.dark body .kanban-board .kanban-column[data-column-id='draft'] .kanban-column-title,
+html.dark body .kanban-board .kanban-column[data-column-id='pending'] .kanban-column-title,
+html.dark body .kanban-board .kanban-column[data-column-id='unassigned'] .kanban-column-title {
+    color: #38BDF8 !important;
+}
+
+html.dark body .kanban-board .kanban-column[data-column-id='created'] .kanban-column-title::before,
+html.dark body .kanban-board .kanban-column[data-column-id='draft'] .kanban-column-title::before,
+html.dark body .kanban-board .kanban-column[data-column-id='pending'] .kanban-column-title::before,
+html.dark body .kanban-board .kanban-column[data-column-id='unassigned'] .kanban-column-title::before {
+    background-color: #38BDF8 !important;
+    box-shadow: 0 0 6px rgba(56, 189, 248, 0.6);
+}
+
+html.dark body .kanban-board .kanban-column[data-column-id='created'] .kanban-column-count,
+html.dark body .kanban-board .kanban-column[data-column-id='draft'] .kanban-column-count,
+html.dark body .kanban-board .kanban-column[data-column-id='pending'] .kanban-column-count,
+html.dark body .kanban-board .kanban-column[data-column-id='unassigned'] .kanban-column-count {
+    background-color: rgba(56, 189, 248, 0.14) !important;
+    color: #38BDF8 !important;
+    border: 1px solid #38BDF8 !important;
+}
+
+html.dark body .kanban-board .kanban-column[data-column-id='created'] .kanban-card,
+html.dark body .kanban-board .kanban-column[data-column-id='draft'] .kanban-card,
+html.dark body .kanban-board .kanban-column[data-column-id='pending'] .kanban-card,
+html.dark body .kanban-board .kanban-column[data-column-id='unassigned'] .kanban-card {
+    border-left: 4px solid #38BDF8 !important;
+}
+
+/* 2. Kanban Dispatched: #60A5FA (Royal Blue) */
+html.dark body .kanban-board .kanban-column[data-column-id='dispatched'] {
+    border-top: 3px solid #60A5FA !important;
+}
+
+html.dark body .kanban-board .kanban-column[data-column-id='dispatched'] > .kanban-column-header {
+    background-color: rgba(96, 165, 250, 0.14) !important;
+    border-bottom: 1px solid rgba(96, 165, 250, 0.45) !important;
+}
+
+html.dark body .kanban-board .kanban-column[data-column-id='dispatched'] .kanban-column-title {
+    color: #60A5FA !important;
+}
+
+html.dark body .kanban-board .kanban-column[data-column-id='dispatched'] .kanban-column-title::before {
+    background-color: #60A5FA !important;
+    box-shadow: 0 0 6px rgba(96, 165, 250, 0.6);
+}
+
+html.dark body .kanban-board .kanban-column[data-column-id='dispatched'] .kanban-column-count {
+    background-color: rgba(96, 165, 250, 0.14) !important;
+    color: #60A5FA !important;
+    border: 1px solid #60A5FA !important;
+}
+
+html.dark body .kanban-board .kanban-column[data-column-id='dispatched'] .kanban-card {
+    border-left: 4px solid #60A5FA !important;
+}
+
+/* 3. Kanban En Route / Started: #FBBF24 (Amber Gold) */
+html.dark body .kanban-board .kanban-column[data-column-id='started'],
+html.dark body .kanban-board .kanban-column[data-column-id='en_route'],
+html.dark body .kanban-board .kanban-column[data-column-id='enroute'],
+html.dark body .kanban-board .kanban-column[data-column-id='enroute_pickup'],
+html.dark body .kanban-board .kanban-column[data-column-id='driver_enroute'] {
+    border-top: 3px solid #FBBF24 !important;
+}
+
+html.dark body .kanban-board .kanban-column[data-column-id='started'] > .kanban-column-header,
+html.dark body .kanban-board .kanban-column[data-column-id='en_route'] > .kanban-column-header,
+html.dark body .kanban-board .kanban-column[data-column-id='enroute'] > .kanban-column-header,
+html.dark body .kanban-board .kanban-column[data-column-id='enroute_pickup'] > .kanban-column-header,
+html.dark body .kanban-board .kanban-column[data-column-id='driver_enroute'] > .kanban-column-header {
+    background-color: rgba(251, 191, 36, 0.14) !important;
+    border-bottom: 1px solid rgba(251, 191, 36, 0.45) !important;
+}
+
+html.dark body .kanban-board .kanban-column[data-column-id='started'] .kanban-column-title,
+html.dark body .kanban-board .kanban-column[data-column-id='en_route'] .kanban-column-title,
+html.dark body .kanban-board .kanban-column[data-column-id='enroute'] .kanban-column-title,
+html.dark body .kanban-board .kanban-column[data-column-id='enroute_pickup'] .kanban-column-title,
+html.dark body .kanban-board .kanban-column[data-column-id='driver_enroute'] .kanban-column-title {
+    color: #FBBF24 !important;
+}
+
+html.dark body .kanban-board .kanban-column[data-column-id='started'] .kanban-column-title::before,
+html.dark body .kanban-board .kanban-column[data-column-id='en_route'] .kanban-column-title::before,
+html.dark body .kanban-board .kanban-column[data-column-id='enroute'] .kanban-column-title::before,
+html.dark body .kanban-board .kanban-column[data-column-id='enroute_pickup'] .kanban-column-title::before,
+html.dark body .kanban-board .kanban-column[data-column-id='driver_enroute'] .kanban-column-title::before {
+    background-color: #FBBF24 !important;
+    box-shadow: 0 0 6px rgba(251, 191, 36, 0.6);
+}
+
+html.dark body .kanban-board .kanban-column[data-column-id='started'] .kanban-column-count,
+html.dark body .kanban-board .kanban-column[data-column-id='en_route'] .kanban-column-count,
+html.dark body .kanban-board .kanban-column[data-column-id='enroute'] .kanban-column-count,
+html.dark body .kanban-board .kanban-column[data-column-id='enroute_pickup'] .kanban-column-count,
+html.dark body .kanban-board .kanban-column[data-column-id='driver_enroute'] .kanban-column-count {
+    background-color: rgba(251, 191, 36, 0.14) !important;
+    color: #FBBF24 !important;
+    border: 1px solid #FBBF24 !important;
+}
+
+html.dark body .kanban-board .kanban-column[data-column-id='started'] .kanban-card,
+html.dark body .kanban-board .kanban-column[data-column-id='en_route'] .kanban-card,
+html.dark body .kanban-board .kanban-column[data-column-id='enroute'] .kanban-card,
+html.dark body .kanban-board .kanban-column[data-column-id='enroute_pickup'] .kanban-card,
+html.dark body .kanban-board .kanban-column[data-column-id='driver_enroute'] .kanban-card {
+    border-left: 4px solid #FBBF24 !important;
+}
+
+/* 4. Kanban On Location: #2DD4BF (Teal Cyan) */
+html.dark body .kanban-board .kanban-column[data-column-id='on_location'],
+html.dark body .kanban-board .kanban-column[data-column-id='arrived'] {
+    border-top: 3px solid #2DD4BF !important;
+}
+
+html.dark body .kanban-board .kanban-column[data-column-id='on_location'] > .kanban-column-header,
+html.dark body .kanban-board .kanban-column[data-column-id='arrived'] > .kanban-column-header {
+    background-color: rgba(45, 212, 191, 0.14) !important;
+    border-bottom: 1px solid rgba(45, 212, 191, 0.45) !important;
+}
+
+html.dark body .kanban-board .kanban-column[data-column-id='on_location'] .kanban-column-title,
+html.dark body .kanban-board .kanban-column[data-column-id='arrived'] .kanban-column-title {
+    color: #2DD4BF !important;
+}
+
+html.dark body .kanban-board .kanban-column[data-column-id='on_location'] .kanban-column-title::before,
+html.dark body .kanban-board .kanban-column[data-column-id='arrived'] .kanban-column-title::before {
+    background-color: #2DD4BF !important;
+    box-shadow: 0 0 6px rgba(45, 212, 191, 0.6);
+}
+
+html.dark body .kanban-board .kanban-column[data-column-id='on_location'] .kanban-column-count,
+html.dark body .kanban-board .kanban-column[data-column-id='arrived'] .kanban-column-count {
+    background-color: rgba(45, 212, 191, 0.14) !important;
+    color: #2DD4BF !important;
+    border: 1px solid #2DD4BF !important;
+}
+
+html.dark body .kanban-board .kanban-column[data-column-id='on_location'] .kanban-card,
+html.dark body .kanban-board .kanban-column[data-column-id='arrived'] .kanban-card {
+    border-left: 4px solid #2DD4BF !important;
+}
+
+/* 5. Kanban POB: #39FF14 (Neon Lime) */
+html.dark body .kanban-board .kanban-column[data-column-id='pob'],
+html.dark body .kanban-board .kanban-column[data-column-id='passenger_on_board'],
+html.dark body .kanban-board .kanban-column[data-column-id='in_progress'],
+html.dark body .kanban-board .kanban-column[data-column-id='in-progress'] {
+    border-top: 3px solid #39FF14 !important;
+}
+
+html.dark body .kanban-board .kanban-column[data-column-id='pob'] > .kanban-column-header,
+html.dark body .kanban-board .kanban-column[data-column-id='passenger_on_board'] > .kanban-column-header,
+html.dark body .kanban-board .kanban-column[data-column-id='in_progress'] > .kanban-column-header,
+html.dark body .kanban-board .kanban-column[data-column-id='in-progress'] > .kanban-column-header {
+    background-color: rgba(57, 255, 20, 0.14) !important;
+    border-bottom: 1px solid rgba(57, 255, 20, 0.45) !important;
+}
+
+html.dark body .kanban-board .kanban-column[data-column-id='pob'] .kanban-column-title,
+html.dark body .kanban-board .kanban-column[data-column-id='passenger_on_board'] .kanban-column-title,
+html.dark body .kanban-board .kanban-column[data-column-id='in_progress'] .kanban-column-title,
+html.dark body .kanban-board .kanban-column[data-column-id='in-progress'] .kanban-column-title {
+    color: #39FF14 !important;
+}
+
+html.dark body .kanban-board .kanban-column[data-column-id='pob'] .kanban-column-title::before,
+html.dark body .kanban-board .kanban-column[data-column-id='passenger_on_board'] .kanban-column-title::before,
+html.dark body .kanban-board .kanban-column[data-column-id='in_progress'] .kanban-column-title::before,
+html.dark body .kanban-board .kanban-column[data-column-id='in-progress'] .kanban-column-title::before {
+    background-color: #39FF14 !important;
+    box-shadow: 0 0 6px rgba(57, 255, 20, 0.6);
+}
+
+html.dark body .kanban-board .kanban-column[data-column-id='pob'] .kanban-column-count,
+html.dark body .kanban-board .kanban-column[data-column-id='passenger_on_board'] .kanban-column-count,
+html.dark body .kanban-board .kanban-column[data-column-id='in_progress'] .kanban-column-count,
+html.dark body .kanban-board .kanban-column[data-column-id='in-progress'] .kanban-column-count {
+    background-color: rgba(57, 255, 20, 0.14) !important;
+    color: #39FF14 !important;
+    border: 1px solid #39FF14 !important;
+}
+
+html.dark body .kanban-board .kanban-column[data-column-id='pob'] .kanban-card,
+html.dark body .kanban-board .kanban-column[data-column-id='passenger_on_board'] .kanban-card,
+html.dark body .kanban-board .kanban-column[data-column-id='in_progress'] .kanban-card,
+html.dark body .kanban-board .kanban-column[data-column-id='in-progress'] .kanban-card {
+    border-left: 4px solid #39FF14 !important;
+}
+
+/* 6. Kanban Completed: #22C55E (Emerald Green) */
+html.dark body .kanban-board .kanban-column[data-column-id='completed'] {
+    border-top: 3px solid #22C55E !important;
+}
+
+html.dark body .kanban-board .kanban-column[data-column-id='completed'] > .kanban-column-header {
+    background-color: rgba(34, 197, 94, 0.14) !important;
+    border-bottom: 1px solid rgba(34, 197, 94, 0.45) !important;
+}
+
+html.dark body .kanban-board .kanban-column[data-column-id='completed'] .kanban-column-title {
+    color: #22C55E !important;
+}
+
+html.dark body .kanban-board .kanban-column[data-column-id='completed'] .kanban-column-title::before {
+    background-color: #22C55E !important;
+    box-shadow: 0 0 6px rgba(34, 197, 94, 0.6);
+}
+
+html.dark body .kanban-board .kanban-column[data-column-id='completed'] .kanban-column-count {
+    background-color: rgba(34, 197, 94, 0.14) !important;
+    color: #22C55E !important;
+    border: 1px solid #22C55E !important;
+}
+
+html.dark body .kanban-board .kanban-column[data-column-id='completed'] .kanban-card {
+    border-left: 4px solid #22C55E !important;
+}
+
+/* 7. Kanban Canceled: #F87171 (Coral Red) */
+html.dark body .kanban-board .kanban-column[data-column-id='canceled'],
+html.dark body .kanban-board .kanban-column[data-column-id='cancelled'] {
+    border-top: 3px solid #F87171 !important;
+}
+
+html.dark body .kanban-board .kanban-column[data-column-id='canceled'] > .kanban-column-header,
+html.dark body .kanban-board .kanban-column[data-column-id='cancelled'] > .kanban-column-header {
+    background-color: rgba(248, 113, 113, 0.14) !important;
+    border-bottom: 1px solid rgba(248, 113, 113, 0.45) !important;
+}
+
+html.dark body .kanban-board .kanban-column[data-column-id='canceled'] .kanban-column-title,
+html.dark body .kanban-board .kanban-column[data-column-id='cancelled'] .kanban-column-title {
+    color: #F87171 !important;
+}
+
+html.dark body .kanban-board .kanban-column[data-column-id='canceled'] .kanban-column-title::before,
+html.dark body .kanban-board .kanban-column[data-column-id='cancelled'] .kanban-column-title::before {
+    background-color: #F87171 !important;
+    box-shadow: 0 0 6px rgba(248, 113, 113, 0.6);
+}
+
+html.dark body .kanban-board .kanban-column[data-column-id='canceled'] .kanban-column-count,
+html.dark body .kanban-board .kanban-column[data-column-id='cancelled'] .kanban-column-count {
+    background-color: rgba(248, 113, 113, 0.14) !important;
+    color: #F87171 !important;
+    border: 1px solid #F87171 !important;
+}
+
+html.dark body .kanban-board .kanban-column[data-column-id='canceled'] .kanban-card,
+html.dark body .kanban-board .kanban-column[data-column-id='cancelled'] .kanban-card {
+    border-left: 4px solid #F87171 !important;
+}
+
+/* Unified 7-Stage <Badge> Status Pills & Indicator Dots (Kanban Cards, Tables, Details) */
+
+/* 1. Created: #38BDF8 */
+html.dark body .status-badge.created-status-badge > span,
+html.dark body .status-badge.draft-status-badge > span,
+html.dark body .status-badge.pending-status-badge > span,
+html.dark body .status-badge.unassigned-status-badge > span {
+    background-color: rgba(56, 189, 248, 0.14) !important;
+    color: #38BDF8 !important;
+    border: 1px solid #38BDF8 !important;
+    text-transform: uppercase !important;
+    font-weight: 700 !important;
+}
+
+html.dark body .status-badge.created-status-badge > span svg,
+html.dark body .status-badge.draft-status-badge > span svg,
+html.dark body .status-badge.pending-status-badge > span svg,
+html.dark body .status-badge.unassigned-status-badge > span svg {
+    color: #38BDF8 !important;
+}
+
+/* 2. Dispatched: #60A5FA */
+html.dark body .status-badge.dispatched-status-badge > span {
+    background-color: rgba(96, 165, 250, 0.14) !important;
+    color: #60A5FA !important;
+    border: 1px solid #60A5FA !important;
+    text-transform: uppercase !important;
+    font-weight: 700 !important;
+}
+
+html.dark body .status-badge.dispatched-status-badge > span svg {
+    color: #60A5FA !important;
+}
+
+/* 3. En Route / Started: #FBBF24 */
+html.dark body .status-badge.started-status-badge > span,
+html.dark body .status-badge.en-route-status-badge > span,
+html.dark body .status-badge.enroute-status-badge > span,
+html.dark body .status-badge.enroute-pickup-status-badge > span,
+html.dark body .status-badge.driver-enroute-status-badge > span {
+    background-color: rgba(251, 191, 36, 0.14) !important;
+    color: #FBBF24 !important;
+    border: 1px solid #FBBF24 !important;
+    text-transform: uppercase !important;
+    font-weight: 700 !important;
+}
+
+html.dark body .status-badge.started-status-badge > span svg,
+html.dark body .status-badge.en-route-status-badge > span svg,
+html.dark body .status-badge.enroute-status-badge > span svg,
+html.dark body .status-badge.enroute-pickup-status-badge > span svg,
+html.dark body .status-badge.driver-enroute-status-badge > span svg {
+    color: #FBBF24 !important;
+}
+
+/* 4. On Location: #2DD4BF */
+html.dark body .status-badge.on-location-status-badge > span,
+html.dark body .status-badge.arrived-status-badge > span {
+    background-color: rgba(45, 212, 191, 0.14) !important;
+    color: #2DD4BF !important;
+    border: 1px solid #2DD4BF !important;
+    text-transform: uppercase !important;
+    font-weight: 700 !important;
+}
+
+html.dark body .status-badge.on-location-status-badge > span svg,
+html.dark body .status-badge.arrived-status-badge > span svg {
+    color: #2DD4BF !important;
+}
+
+/* 5. POB: #39FF14 */
+html.dark body .status-badge.pob-status-badge > span,
+html.dark body .status-badge.passenger-on-board-status-badge > span,
+html.dark body .status-badge.in-progress-status-badge > span {
+    background-color: rgba(57, 255, 20, 0.14) !important;
+    color: #39FF14 !important;
+    border: 1px solid #39FF14 !important;
+    text-transform: uppercase !important;
+    font-weight: 700 !important;
+}
+
+html.dark body .status-badge.pob-status-badge > span svg,
+html.dark body .status-badge.passenger-on-board-status-badge > span svg,
+html.dark body .status-badge.in-progress-status-badge > span svg {
+    color: #39FF14 !important;
+}
+
+/* 6. Completed: #22C55E */
+html.dark body .status-badge.completed-status-badge > span {
+    background-color: rgba(34, 197, 94, 0.14) !important;
+    color: #22C55E !important;
+    border: 1px solid #22C55E !important;
+    text-transform: uppercase !important;
+    font-weight: 700 !important;
+}
+
+html.dark body .status-badge.completed-status-badge > span svg {
+    color: #22C55E !important;
+}
+
+/* 7. Canceled: #F87171 */
+html.dark body .status-badge.canceled-status-badge > span,
+html.dark body .status-badge.cancelled-status-badge > span {
+    background-color: rgba(248, 113, 113, 0.14) !important;
+    color: #F87171 !important;
+    border: 1px solid #F87171 !important;
+    text-transform: uppercase !important;
+    font-weight: 700 !important;
+}
+
+html.dark body .status-badge.canceled-status-badge > span svg,
+html.dark body .status-badge.cancelled-status-badge > span svg {
+    color: #F87171 !important;
+}
+
+/* Modals, Context Menus, Overlays, Panels & Drawers (Identical dark obsidian in both modes) */
+html body .flb--modal.flb--default-modal > .flb--modal-dialog > .flb--modal-content,
+html body .flb--modal .flb--modal-content,
+html body .flb--modal.flb--default-modal > .flb--modal-dialog > .flb--modal-content > .flb--modal-header,
+html body .flb--modal.flb--default-modal > .flb--modal-dialog > .flb--modal-content > .flb--modal-body,
+html body .flb--modal.flb--default-modal > .flb--modal-dialog > .flb--modal-content > .flb--modal-footer {
+    background-color: var(--fl-bg-surface) !important;
+    border-color: var(--fl-border) !important;
+    color: var(--fl-text-primary) !important;
+}
+
+html body .flb--modal.flb--default-modal > .flb--modal-dialog > .flb--modal-content {
+    border: 1px solid var(--fl-border) !important;
+}
+
+html body .flb--modal .flb--modal-header {
+    border-bottom: 1px solid var(--fl-border) !important;
+}
+
+html body .flb--modal .flb--modal-footer {
+    border-top: 1px solid var(--fl-border) !important;
+}
+
+html body .dispatch-grid-context-menu,
+html body .dispatch-grid-quick-edit,
+html body .dispatch-grid-logs,
+html body .dispatch-grid-email,
+html body .dispatch-grid-app-dispatch,
+html body .dispatch-grid-payment,
+html body .dispatch-grid-fax,
+html body .future-limo-drawer-panel {
+    background-color: var(--fl-bg-surface) !important;
+    border-color: var(--fl-border) !important;
+    color: var(--fl-text-primary) !important;
+}
+
+html body .dispatch-grid-context-menu .dispatch-grid-context-menu-item:not(:disabled):not(.text-red-300):hover,
+html body .dispatch-grid-context-menu .dispatch-grid-context-menu-item:not(:disabled):not(.text-red-300):focus {
+    background-color: var(--fl-lime-soft) !important;
+    color: var(--fl-lime) !important;
+}
+
+html body .content-panel,
+html body .order-schedule-card,
+html body .order-schedule-card .card-title,
+html body .order-schedule-card .card-content,
+html body .next-content-panel-wrapper.bordered .next-content-panel-container .next-content-panel > .next-content-panel-header,
+html body .next-content-panel-wrapper.bordered-classic .next-content-panel-container .next-content-panel > .next-content-panel-header,
+html body .next-content-panel-wrapper.bordered-classic .next-content-panel-container .next-content-panel > .next-content-panel-body,
+html body .next-content-panel-wrapper.bordered-inline .next-content-panel-container .next-content-panel > .next-content-panel-header,
+html body .next-content-overlay > .next-content-overlay-panel-container > .next-content-overlay-panel,
+html body .next-content-overlay > .next-content-overlay-panel-container > .next-content-overlay-panel .next-content-overlay-panel-body,
+html body .content-overlay .content-overlay-content,
+html body .next-dd-menu,
+html body .next-catalog-menu,
+html body .snm-dropdown,
+html body .dropdown-menu-panel.ember-basic-dropdown-content,
+html body .next-driver-chat-panel,
+html body .next-driver-chat-panel .driver-chat-panel-header,
+html body .next-driver-chat-panel .driver-chat-panel-footer {
+    background-color: var(--fl-bg-surface) !important;
+    border-color: var(--fl-border) !important;
+    color: var(--fl-text-primary) !important;
+}
+
+html body .next-dd-menu .next-dd-item {
+    color: var(--fl-text-primary) !important;
+}
+
+html body .next-dd-menu .next-dd-item:hover,
+html body .next-dd-menu .next-dd-item.active {
+    background-color: var(--fl-lime-soft) !important;
+    color: var(--fl-lime) !important;
+}
+
+html body .next-dd-menu .text-gray-800 {
+    color: var(--fl-text-primary) !important;
+}
+
+html body .next-dd-menu-separator,
+html body .next-dd-menu-seperator {
+    background-color: var(--fl-border) !important;
+}
+
+html body .input-group label,
+html body .field-info-container > .field-name,
+html body .next-dd-menu-label,
+html body .next-dd-menu .next-dd-title {
+    color: var(--fl-text-muted) !important;
+}
+
+html body .field-info-container > .field-value {
+    color: var(--fl-text-primary) !important;
+}
+
+/* Ask AI Dispatch Drawer (identical dark obsidian in both modes) */
+html body .ai-dispatch-drawer {
+    --ai-bg: #131A29;
+    --ai-bg-muted: #090D16;
+    --ai-border: #1E293B;
+    --ai-text: #F8FAFC;
+    --ai-text-muted: #94A3B8;
+    --ai-accent: #39FF14;
+    --ai-accent-soft: rgba(57, 255, 20, 0.12);
+    --ai-user-bg: rgba(57, 255, 20, 0.14);
+    --ai-user-text: #F8FAFC;
+    background-color: var(--fl-bg-surface) !important;
+    color: var(--fl-text-primary) !important;
+    border-left: 1px solid var(--fl-border) !important;
+}
+
+html body .ai-dispatch-drawer .ai-dispatch-drawer__header,
+html body .ai-dispatch-drawer .ai-dispatch-drawer__composer {
+    background-color: var(--fl-bg-surface) !important;
+    border-color: var(--fl-border) !important;
+}
+
+html body .ai-dispatch-drawer__header .bg-indigo-50 {
+    background-color: var(--fl-lime-soft) !important;
+    border-color: var(--fl-lime-border) !important;
+    color: var(--fl-lime) !important;
+}
+
+html body .ai-dispatch-send,
+html body .ai-dispatch-open-btn,
+html body .ai-dispatch-autosend.is-active {
+    background-color: var(--fl-lime) !important;
+    border-color: var(--fl-lime) !important;
+    color: var(--fl-bg-canvas) !important;
+}
+
+html body .ai-dispatch-send:hover:not(:disabled),
+html body .ai-dispatch-open-btn:hover {
+    background-color: var(--fl-lime-hover) !important;
+    color: var(--fl-bg-canvas) !important;
+}
+
+/* ==========================================================================
+   8. Clickable Phone Numbers (Dark Pill, Tabular Nums, #4ADE80 Hover)
+   ========================================================================== */
+
+html.dark body a[href^='tel:'],
+html.dark body .dispatch-grid-row a[href^='tel:'],
+html.dark body .dispatch-grid-table-container a[href^='tel:'],
+html.dark body .dispatch-grid-table-container tbody tr.dispatch-grid-row td a[href^='tel:'] {
+    display: inline-flex !important;
+    align-items: center !important;
+    padding: 0.125rem 0.5rem !important;
+    border-radius: 9999px !important;
+    background-color: var(--fl-bg-input) !important;
+    border: 1px solid var(--fl-border) !important;
+    color: var(--fl-text-primary) !important;
+    font-variant-numeric: tabular-nums !important;
+    text-decoration: none !important;
+    line-height: 1.25 !important;
+    cursor: pointer !important;
+    transition: border-color 150ms ease, color 150ms ease, background-color 150ms ease;
+}
+
+html.dark body a[href^='tel:']:hover,
+html.dark body a[href^='tel:']:focus-visible,
+html.dark body .dispatch-grid-row a[href^='tel:']:hover,
+html.dark body .dispatch-grid-row a[href^='tel:']:focus-visible,
+html.dark body .dispatch-grid-table-container a[href^='tel:']:hover,
+html.dark body .dispatch-grid-table-container a[href^='tel:']:focus-visible,
+html.dark body .dispatch-grid-table-container tbody tr.dispatch-grid-row td a[href^='tel:']:hover,
+html.dark body .dispatch-grid-table-container tbody tr.dispatch-grid-row td a[href^='tel:']:focus-visible {
+    border-color: var(--fl-phone-hover) !important;
+    color: var(--fl-phone-hover) !important;
+    text-decoration: none !important;
+}
+
+/* ==========================================================================
+   9. Inputs & Selects (#1C2436 bg, #1E293B border, #F8FAFC text, #39FF14 ring)
+      Identical across Dark & Light Modes (toolbar search, drawers, modals)
+   ========================================================================== */
+
+html body input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='hidden']):not([type='submit']):not([type='button']):not([type='reset']):not(.snm-dropdown-search-input),
+html body select,
+html body textarea,
+html body .form-input,
+html body .form-select,
+html body .form-textarea,
+html body .form-multiselect,
+html body .dispatch-grid-toolbar input[type='text'],
+html body .dispatch-grid-toolbar .form-input,
+html body .ember-power-select-trigger:not(.unit-input-selector):not(.money-input-currency-selector):not(.country-selector),
+html body .fleetbase-power-select .ember-power-select-trigger,
+html body .ember-model-select .ember-power-select-trigger,
+html body .ember-power-select-search > input,
+html body .ember-power-select-search-input,
+html body .ai-dispatch-input,
+html body .emberTagInput.form-input {
+    background-color: var(--fl-bg-input) !important;
+    border: 1px solid var(--fl-border) !important;
+    color: var(--fl-text-primary) !important;
+}
+
+html body input::placeholder,
+html body textarea::placeholder,
+html body .dispatch-grid-toolbar input::placeholder,
+html body .ember-power-select-placeholder {
+    color: var(--fl-text-muted) !important;
+}
+
+html body input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='hidden']):not([type='submit']):not([type='button']):not([type='reset']):not(.snm-dropdown-search-input):focus,
+html body select:focus,
+html body textarea:focus,
+html body .form-input:focus,
+html body .form-select:focus,
+html body .form-textarea:focus,
+html body .form-multiselect:focus,
+html body .dispatch-grid-toolbar input[type='text']:focus,
+html body .dispatch-grid-toolbar .form-input:focus,
+html body .ember-power-select-trigger:focus,
+html body .ember-power-select-trigger[aria-expanded='true'],
+html body .ember-power-select-search > input:focus,
+html body .ember-power-select-search-input:focus,
+html body .ai-dispatch-input:focus {
+    border-color: var(--fl-lime) !important;
+    outline: none !important;
+    box-shadow: 0 0 0 2px rgba(57, 255, 20, 0.35), 0 0 0 1px var(--fl-lime) !important;
+}
+
+/* Power Select / Model Select dropdown surfaces */
+html body .ember-power-select-dropdown,
+html body .ember-model-select__dropdown,
+html body .fleetbase-power-select .ember-power-select-dropdown,
+html body .fleetbase-power-select .ember-model-select__dropdown,
+html body #ember-basic-dropdown-wormhole .ember-model-select__dropdown,
+html body .iti__dropdown-content {
+    background-color: var(--fl-bg-surface) !important;
+    border: 1px solid var(--fl-border) !important;
+    color: var(--fl-text-primary) !important;
+}
+
+html body .ember-power-select-option {
+    color: var(--fl-text-primary) !important;
+}
+
+html body .ember-power-select-option[aria-current='true'] {
+    background-color: var(--fl-bg-input) !important;
+    color: var(--fl-text-primary) !important;
+}
+
+html body .ember-power-select-option[aria-selected='true'] {
+    background-color: var(--fl-lime-soft) !important;
+    color: var(--fl-lime) !important;
+}
+
+/* Chrome / WebKit autofill alignment with #1C2436 input surface */
+html input:-webkit-autofill,
+html input:-webkit-autofill:hover,
+html input:-webkit-autofill:focus,
+html input:-webkit-autofill:active,
+html textarea:-webkit-autofill,
+html textarea:-webkit-autofill:hover,
+html textarea:-webkit-autofill:focus,
+html select:-webkit-autofill,
+html select:-webkit-autofill:hover,
+html select:-webkit-autofill:focus {
+    -webkit-box-shadow: 0 0 0 1000px #1C2436 inset !important;
+    box-shadow: 0 0 0 1000px #1C2436 inset !important;
+    -webkit-text-fill-color: #F8FAFC !important;
+    caret-color: #39FF14;
+    transition: background-color 9999s ease-in-out 0s;
+}
+
+/* ==========================================================================
+   10. Profile Dropdown Dark / Light Mode Toggle Switch
+   ========================================================================== */
+
+.fl-theme-toggle-row {
+    width: 100%;
+}
+
+.fl-theme-toggle-btn {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    width: 100% !important;
+    background: transparent;
+    border: 0;
+    cursor: pointer !important;
+    text-align: left;
+    padding-top: 0.35rem !important;
+    padding-bottom: 0.35rem !important;
+    transition: background-color 150ms ease, color 150ms ease;
+}
+
+.fl-theme-toggle-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.125rem;
+    font-weight: 500;
+}
+
+.fl-theme-toggle-switch {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    width: 2.25rem;
+    height: 1.25rem;
+    border-radius: 9999px;
+    padding: 0.125rem;
+    flex-shrink: 0;
+    transition: background-color 180ms ease, border-color 180ms ease;
+}
+
+.fl-theme-toggle-switch.is-dark {
+    background-color: var(--fl-lime);
+    border: 1px solid var(--fl-lime);
+}
+
+.fl-theme-toggle-switch.is-light {
+    background-color: #CBD5E1;
+    border: 1px solid #94A3B8;
+}
+
+.fl-theme-toggle-knob {
+    display: block;
+    width: 0.875rem;
+    height: 0.875rem;
+    border-radius: 9999px;
+    transition: transform 180ms ease, background-color 180ms ease;
+}
+
+.fl-theme-toggle-switch.is-dark .fl-theme-toggle-knob {
+    background-color: #090D16;
+    transform: translateX(1rem);
+}
+
+.fl-theme-toggle-switch.is-light .fl-theme-toggle-knob {
+    background-color: #FFFFFF;
+    transform: translateX(0);
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.25);
+}
+
+html.dark body .next-dd-menu .fl-theme-toggle-btn {
+    color: var(--fl-text-primary) !important;
+}
+
+html.dark body .next-dd-menu .fl-theme-toggle-btn .fl-theme-toggle-icon {
+    color: var(--fl-lime) !important;
+}
+
+html.dark body .next-dd-menu .fl-theme-toggle-btn:hover {
+    background-color: var(--fl-lime-soft) !important;
+    color: var(--fl-lime) !important;
+}
+
+html:not(.dark) body .next-dd-menu .fl-theme-toggle-btn {
+    color: var(--fl-text-primary) !important;
+}
+
+html:not(.dark) body .next-dd-menu .fl-theme-toggle-btn .fl-theme-toggle-icon {
+    color: #FBBF24 !important;
+}
+
+html:not(.dark) body .next-dd-menu .fl-theme-toggle-btn:hover {
+    background-color: var(--fl-lime-soft) !important;
+    color: var(--fl-lime) !important;
+}
+
+/* ==========================================================================
+   11. Light Mode Ride Rows (`tbody`) Below `thead`
+       Outer shell, navbar, sidebar, drawers, Dispatch Grid header bar & `thead`
+       stay 100% identical to Dark Mode (zero color or padding shift); only the
+       ride data rows (`tbody`) underneath `thead` switch to Light Mode.
+   ========================================================================== */
+
+html:not(.dark) body .dispatch-grid-table-container,
+html:not(.dark) body .dispatch-grid-table-container > table,
+html:not(.dark) body .dispatch-grid-table-container tbody {
+    background-color: #FFFFFF !important;
+    border-color: var(--fl-border) !important;
+    box-shadow: none !important;
+}
+
+html:not(.dark) body .dispatch-grid-table-container tbody tr.dispatch-grid-row {
+    background-color: #FFFFFF !important;
+    border-bottom: 1px solid #CBD5E1 !important;
+    border-left: 4px solid #0EA5E9 !important;
+    color: #0F172A !important;
+}
+
+html:not(.dark) body .dispatch-grid-table-container tbody tr.dispatch-grid-row:not([data-status]):hover {
+    background-color: #F8FAFC !important;
+}
+
+html:not(.dark) body .dispatch-grid-table-container tbody tr.dispatch-grid-row > td {
+    background-color: transparent !important;
+    border-bottom: 1px solid #CBD5E1 !important;
+    border-right: none !important;
+    color: #0F172A !important;
+    text-transform: none !important;
+}
+
+html:not(.dark) body .dispatch-grid-table-container tbody tr.dispatch-grid-row > td:nth-child(2),
+html:not(.dark) body .dispatch-grid-table-container tbody tr.dispatch-grid-row > td:nth-child(2) *,
+html:not(.dark) body .dispatch-grid-table-container tbody tr.dispatch-grid-row > td:nth-child(7),
+html:not(.dark) body .dispatch-grid-table-container tbody tr.dispatch-grid-row > td:nth-child(7) * {
+    text-transform: none !important;
+}
+
+html:not(.dark) body .dispatch-grid-table-container tbody tr.dispatch-grid-row .text-gray-950 {
+    color: #0F172A !important;
+}
+
+html:not(.dark) body .dispatch-grid-table-container tbody tr.dispatch-grid-row .text-gray-800,
+html:not(.dark) body .dispatch-grid-table-container tbody tr.dispatch-grid-row .text-gray-700,
+html:not(.dark) body .dispatch-grid-table-container tbody tr.dispatch-grid-row .text-blue-900:not(a) {
+    color: #334155 !important;
+}
+
+/* Light Mode empty state row inside `tbody` */
+html:not(.dark) body .dispatch-grid-table-container tbody tr:not(.dispatch-grid-row):not([data-status]) td {
+    background-color: #FFFFFF !important;
+    color: #475569 !important;
+}
+
+html:not(.dark) body .dispatch-grid-table-container tbody tr:not(.dispatch-grid-row):not([data-status]) .text-gray-900 {
+    color: #0F172A !important;
+}
+
+html:not(.dark) body .dispatch-grid-table-container tbody tr:not(.dispatch-grid-row):not([data-status]) .bg-gray-100 {
+    background-color: #F1F5F9 !important;
+    border-color: #CBD5E1 !important;
+}
+
+/* Classic blue clickable phone links in Light Mode `tbody` */
+html:not(.dark) body .dispatch-grid-table-container tbody tr.dispatch-grid-row td a[href^='tel:'] {
+    display: inline-flex !important;
+    align-items: center !important;
+    padding: 0.125rem 0 !important;
+    border-radius: 0 !important;
+    background-color: transparent !important;
+    border: 1px solid transparent !important;
+    color: #1D4ED8 !important;
+    font-variant-numeric: tabular-nums !important;
+    font-weight: 600 !important;
+    line-height: 1.25 !important;
+    text-decoration: underline !important;
+    text-underline-offset: 2px;
+    cursor: pointer !important;
+}
+
+html:not(.dark) body .dispatch-grid-table-container tbody tr.dispatch-grid-row td a[href^='tel:']:hover {
+    color: #1E3A8A !important;
+    text-decoration: underline !important;
+}
+
+html:not(.dark) body .dispatch-grid-table-container tbody tr.dispatch-grid-row td span.bg-white:not([data-status]) {
+    background-color: #FFFFFF !important;
+    color: #334155 !important;
+    border: 1px solid #94A3B8 !important;
+    box-shadow: none !important;
+    text-transform: uppercase !important;
+}
+
+html:not(.dark) body .dispatch-grid-table-container tbody tr.dispatch-grid-row span[data-status] {
+    text-transform: uppercase !important;
+    box-shadow: none !important;
+    gap: 0.35rem;
+}
+
+html:not(.dark) body .dispatch-grid-table-container tbody tr.dispatch-grid-row span[data-status]::before {
+    content: '';
+    display: inline-block;
+    width: 0.375rem;
+    height: 0.375rem;
+    border-radius: 9999px;
+    background-color: currentColor;
+    flex-shrink: 0;
+}
+
+/* Light Mode 7-Stage Dispatch Grid Full-Row Milestone Tints, 4px Left Border Stripes & Crisp Status Badges */
+
+/* 1. Created: Sky Blue tint (#E0F2FE -> #CBE8FD hover, 4px #0EA5E9 stripe) */
+html:not(.dark) body .dispatch-grid-table-container tbody tr.dispatch-grid-row.bg-slate-200,
+html:not(.dark) body .dispatch-grid-table-container tbody tr.dispatch-grid-row[data-status='created'],
+html:not(.dark) body .dispatch-grid-table-container tbody tr.dispatch-grid-row[data-status='draft'],
+html:not(.dark) body .dispatch-grid-table-container tbody tr.dispatch-grid-row[data-status='pending'],
+html:not(.dark) body .dispatch-grid-table-container tbody tr.dispatch-grid-row[data-status='unassigned'] {
+    background-color: #E0F2FE !important;
+    border-bottom: 1px solid #BAE6FD !important;
+    border-left: 4px solid #0EA5E9 !important;
+}
+
+html:not(.dark) body .dispatch-grid-table-container tbody tr.dispatch-grid-row.bg-slate-200 > td:first-child,
+html:not(.dark) body .dispatch-grid-table-container tbody tr.dispatch-grid-row[data-status='created'] > td:first-child,
+html:not(.dark) body .dispatch-grid-table-container tbody tr.dispatch-grid-row[data-status='draft'] > td:first-child,
+html:not(.dark) body .dispatch-grid-table-container tbody tr.dispatch-grid-row[data-status='pending'] > td:first-child,
+html:not(.dark) body .dispatch-grid-table-container tbody tr.dispatch-grid-row[data-status='unassigned'] > td:first-child {
+    border-left: 4px solid #0EA5E9 !important;
+}
+
+html:not(.dark) body .dispatch-grid-table-container tbody tr.dispatch-grid-row.bg-slate-200:hover,
+html:not(.dark) body .dispatch-grid-table-container tbody tr.dispatch-grid-row[data-status='created']:hover,
+html:not(.dark) body .dispatch-grid-table-container tbody tr.dispatch-grid-row[data-status='draft']:hover,
+html:not(.dark) body .dispatch-grid-table-container tbody tr.dispatch-grid-row[data-status='pending']:hover,
+html:not(.dark) body .dispatch-grid-table-container tbody tr.dispatch-grid-row[data-status='unassigned']:hover {
+    background-color: #CBE8FD !important;
+}
+
+html:not(.dark) body .dispatch-grid-table-container tbody tr.dispatch-grid-row span[data-status='created'],
+html:not(.dark) body .dispatch-grid-table-container tbody tr.dispatch-grid-row span[data-status='draft'],
+html:not(.dark) body .dispatch-grid-table-container tbody tr.dispatch-grid-row span[data-status='pending'],
+html:not(.dark) body .dispatch-grid-table-container tbody tr.dispatch-grid-row span[data-status='unassigned'] {
+    background-color: #FFFFFF !important;
+    color: #0369A1 !important;
+    border: 1px solid #0EA5E9 !important;
+}
+
+/* 2. Dispatched: Indigo tint (#E0E7FF -> #C7D2FE hover, 4px #6366F1 stripe) */
+html:not(.dark) body .dispatch-grid-table-container tbody tr.dispatch-grid-row.bg-blue-200,
+html:not(.dark) body .dispatch-grid-table-container tbody tr.dispatch-grid-row[data-status='dispatched'] {
+    background-color: #E0E7FF !important;
+    border-bottom: 1px solid #A5B4FC !important;
+    border-left: 4px solid #6366F1 !important;
+}
+
+html:not(.dark) body .dispatch-grid-table-container tbody tr.dispatch-grid-row.bg-blue-200 > td:first-child,
+html:not(.dark) body .dispatch-grid-table-container tbody tr.dispatch-grid-row[data-status='dispatched'] > td:first-child {
+    border-left: 4px solid #6366F1 !important;
+}
+
+html:not(.dark) body .dispatch-grid-table-container tbody tr.dispatch-grid-row.bg-blue-200:hover,
+html:not(.dark) body .dispatch-grid-table-container tbody tr.dispatch-grid-row[data-status='dispatched']:hover {
+    background-color: #C7D2FE !important;
+}
+
+html:not(.dark) body .dispatch-grid-table-container tbody tr.dispatch-grid-row span[data-status='dispatched'] {
+    background-color: #FFFFFF !important;
+    color: #4338CA !important;
+    border: 1px solid #6366F1 !important;
+}
+
+/* 3. En Route / Started: Amber-Gold tint (#FEF0C7 -> #FDE08D hover, 4px #F59E0B stripe) */
+html:not(.dark) body .dispatch-grid-table-container tbody tr.dispatch-grid-row.bg-amber-200,
+html:not(.dark) body .dispatch-grid-table-container tbody tr.dispatch-grid-row[data-status='enroute'],
+html:not(.dark) body .dispatch-grid-table-container tbody tr.dispatch-grid-row[data-status='enroute_pickup'],
+html:not(.dark) body .dispatch-grid-table-container tbody tr.dispatch-grid-row[data-status='driver_enroute'],
+html:not(.dark) body .dispatch-grid-table-container tbody tr.dispatch-grid-row[data-status='en_route'],
+html:not(.dark) body .dispatch-grid-table-container tbody tr.dispatch-grid-row[data-status='started'] {
+    background-color: #FEF0C7 !important;
+    border-bottom: 1px solid #FCD34D !important;
+    border-left: 4px solid #F59E0B !important;
+}
+
+html:not(.dark) body .dispatch-grid-table-container tbody tr.dispatch-grid-row.bg-amber-200 > td:first-child,
+html:not(.dark) body .dispatch-grid-table-container tbody tr.dispatch-grid-row[data-status='enroute'] > td:first-child,
+html:not(.dark) body .dispatch-grid-table-container tbody tr.dispatch-grid-row[data-status='enroute_pickup'] > td:first-child,
+html:not(.dark) body .dispatch-grid-table-container tbody tr.dispatch-grid-row[data-status='driver_enroute'] > td:first-child,
+html:not(.dark) body .dispatch-grid-table-container tbody tr.dispatch-grid-row[data-status='en_route'] > td:first-child,
+html:not(.dark) body .dispatch-grid-table-container tbody tr.dispatch-grid-row[data-status='started'] > td:first-child {
+    border-left: 4px solid #F59E0B !important;
+}
+
+html:not(.dark) body .dispatch-grid-table-container tbody tr.dispatch-grid-row.bg-amber-200:hover,
+html:not(.dark) body .dispatch-grid-table-container tbody tr.dispatch-grid-row[data-status='enroute']:hover,
+html:not(.dark) body .dispatch-grid-table-container tbody tr.dispatch-grid-row[data-status='enroute_pickup']:hover,
+html:not(.dark) body .dispatch-grid-table-container tbody tr.dispatch-grid-row[data-status='driver_enroute']:hover,
+html:not(.dark) body .dispatch-grid-table-container tbody tr.dispatch-grid-row[data-status='en_route']:hover,
+html:not(.dark) body .dispatch-grid-table-container tbody tr.dispatch-grid-row[data-status='started']:hover {
+    background-color: #FDE08D !important;
+}
+
+html:not(.dark) body .dispatch-grid-table-container tbody tr.dispatch-grid-row span[data-status='enroute'],
+html:not(.dark) body .dispatch-grid-table-container tbody tr.dispatch-grid-row span[data-status='enroute_pickup'],
+html:not(.dark) body .dispatch-grid-table-container tbody tr.dispatch-grid-row span[data-status='driver_enroute'],
+html:not(.dark) body .dispatch-grid-table-container tbody tr.dispatch-grid-row span[data-status='en_route'],
+html:not(.dark) body .dispatch-grid-table-container tbody tr.dispatch-grid-row span[data-status='started'] {
+    background-color: #FFFFFF !important;
+    color: #B45309 !important;
+    border: 1px solid #F59E0B !important;
+}
+
+/* 4. On Location: Teal-Cyan tint (#CCFBF1 -> #99F6E4 hover, 4px #14B8A6 stripe) */
+html:not(.dark) body .dispatch-grid-table-container tbody tr.dispatch-grid-row.bg-purple-200,
+html:not(.dark) body .dispatch-grid-table-container tbody tr.dispatch-grid-row[data-status='on_location'],
+html:not(.dark) body .dispatch-grid-table-container tbody tr.dispatch-grid-row[data-status='arrived'] {
+    background-color: #CCFBF1 !important;
+    border-bottom: 1px solid #5EEAD4 !important;
+    border-left: 4px solid #14B8A6 !important;
+}
+
+html:not(.dark) body .dispatch-grid-table-container tbody tr.dispatch-grid-row.bg-purple-200 > td:first-child,
+html:not(.dark) body .dispatch-grid-table-container tbody tr.dispatch-grid-row[data-status='on_location'] > td:first-child,
+html:not(.dark) body .dispatch-grid-table-container tbody tr.dispatch-grid-row[data-status='arrived'] > td:first-child {
+    border-left: 4px solid #14B8A6 !important;
+}
+
+html:not(.dark) body .dispatch-grid-table-container tbody tr.dispatch-grid-row.bg-purple-200:hover,
+html:not(.dark) body .dispatch-grid-table-container tbody tr.dispatch-grid-row[data-status='on_location']:hover,
+html:not(.dark) body .dispatch-grid-table-container tbody tr.dispatch-grid-row[data-status='arrived']:hover {
+    background-color: #99F6E4 !important;
+}
+
+html:not(.dark) body .dispatch-grid-table-container tbody tr.dispatch-grid-row span[data-status='on_location'],
+html:not(.dark) body .dispatch-grid-table-container tbody tr.dispatch-grid-row span[data-status='arrived'] {
+    background-color: #FFFFFF !important;
+    color: #0F766E !important;
+    border: 1px solid #14B8A6 !important;
+}
+
+/* 5. POB: Warm Orange tint (#FFEDD5 -> #FED7AA hover, 4px #F97316 stripe) */
+html:not(.dark) body .dispatch-grid-table-container tbody tr.dispatch-grid-row.bg-orange-200:not([data-status='started']),
+html:not(.dark) body .dispatch-grid-table-container tbody tr.dispatch-grid-row[data-status='pob'],
+html:not(.dark) body .dispatch-grid-table-container tbody tr.dispatch-grid-row[data-status='passenger_on_board'],
+html:not(.dark) body .dispatch-grid-table-container tbody tr.dispatch-grid-row[data-status='in_progress'] {
+    background-color: #FFEDD5 !important;
+    border-bottom: 1px solid #FDBA74 !important;
+    border-left: 4px solid #F97316 !important;
+}
+
+html:not(.dark) body .dispatch-grid-table-container tbody tr.dispatch-grid-row.bg-orange-200:not([data-status='started']) > td:first-child,
+html:not(.dark) body .dispatch-grid-table-container tbody tr.dispatch-grid-row[data-status='pob'] > td:first-child,
+html:not(.dark) body .dispatch-grid-table-container tbody tr.dispatch-grid-row[data-status='passenger_on_board'] > td:first-child,
+html:not(.dark) body .dispatch-grid-table-container tbody tr.dispatch-grid-row[data-status='in_progress'] > td:first-child {
+    border-left: 4px solid #F97316 !important;
+}
+
+html:not(.dark) body .dispatch-grid-table-container tbody tr.dispatch-grid-row.bg-orange-200:not([data-status='started']):hover,
+html:not(.dark) body .dispatch-grid-table-container tbody tr.dispatch-grid-row[data-status='pob']:hover,
+html:not(.dark) body .dispatch-grid-table-container tbody tr.dispatch-grid-row[data-status='passenger_on_board']:hover,
+html:not(.dark) body .dispatch-grid-table-container tbody tr.dispatch-grid-row[data-status='in_progress']:hover {
+    background-color: #FED7AA !important;
+}
+
+html:not(.dark) body .dispatch-grid-table-container tbody tr.dispatch-grid-row span[data-status='pob'],
+html:not(.dark) body .dispatch-grid-table-container tbody tr.dispatch-grid-row span[data-status='passenger_on_board'],
+html:not(.dark) body .dispatch-grid-table-container tbody tr.dispatch-grid-row span[data-status='in_progress'] {
+    background-color: #FFFFFF !important;
+    color: #C2410C !important;
+    border: 1px solid #F97316 !important;
+}
+
+/* 6. Completed: Emerald Green tint (#D1FAE5 -> #A7F3D0 hover, 4px #16A34A stripe) */
+html:not(.dark) body .dispatch-grid-table-container tbody tr.dispatch-grid-row.bg-emerald-200,
+html:not(.dark) body .dispatch-grid-table-container tbody tr.dispatch-grid-row[data-status='completed'] {
+    background-color: #D1FAE5 !important;
+    border-bottom: 1px solid #6EE7B7 !important;
+    border-left: 4px solid #16A34A !important;
+}
+
+html:not(.dark) body .dispatch-grid-table-container tbody tr.dispatch-grid-row.bg-emerald-200 > td:first-child,
+html:not(.dark) body .dispatch-grid-table-container tbody tr.dispatch-grid-row[data-status='completed'] > td:first-child {
+    border-left: 4px solid #16A34A !important;
+}
+
+html:not(.dark) body .dispatch-grid-table-container tbody tr.dispatch-grid-row.bg-emerald-200:hover,
+html:not(.dark) body .dispatch-grid-table-container tbody tr.dispatch-grid-row[data-status='completed']:hover {
+    background-color: #A7F3D0 !important;
+}
+
+html:not(.dark) body .dispatch-grid-table-container tbody tr.dispatch-grid-row span[data-status='completed'] {
+    background-color: #FFFFFF !important;
+    color: #15803D !important;
+    border: 1px solid #16A34A !important;
+}
+
+/* 7. Canceled: Rose-Red tint (#FEE2E2 -> #FECACA hover, 4px #EF4444 stripe, slightly muted text) */
+html:not(.dark) body .dispatch-grid-table-container tbody tr.dispatch-grid-row.bg-rose-200,
+html:not(.dark) body .dispatch-grid-table-container tbody tr.dispatch-grid-row[data-status='canceled'],
+html:not(.dark) body .dispatch-grid-table-container tbody tr.dispatch-grid-row[data-status='cancelled'] {
+    background-color: #FEE2E2 !important;
+    border-bottom: 1px solid #FCA5A5 !important;
+    border-left: 4px solid #EF4444 !important;
+    color: #475569 !important;
+}
+
+html:not(.dark) body .dispatch-grid-table-container tbody tr.dispatch-grid-row.bg-rose-200 > td:first-child,
+html:not(.dark) body .dispatch-grid-table-container tbody tr.dispatch-grid-row[data-status='canceled'] > td:first-child,
+html:not(.dark) body .dispatch-grid-table-container tbody tr.dispatch-grid-row[data-status='cancelled'] > td:first-child {
+    border-left: 4px solid #EF4444 !important;
+}
+
+html:not(.dark) body .dispatch-grid-table-container tbody tr.dispatch-grid-row.bg-rose-200 > td,
+html:not(.dark) body .dispatch-grid-table-container tbody tr.dispatch-grid-row[data-status='canceled'] > td,
+html:not(.dark) body .dispatch-grid-table-container tbody tr.dispatch-grid-row[data-status='cancelled'] > td,
+html:not(.dark) body .dispatch-grid-table-container tbody tr.dispatch-grid-row.bg-rose-200 .text-gray-950,
+html:not(.dark) body .dispatch-grid-table-container tbody tr.dispatch-grid-row[data-status='canceled'] .text-gray-950,
+html:not(.dark) body .dispatch-grid-table-container tbody tr.dispatch-grid-row[data-status='cancelled'] .text-gray-950 {
+    color: #475569 !important;
+}
+
+html:not(.dark) body .dispatch-grid-table-container tbody tr.dispatch-grid-row.bg-rose-200:hover,
+html:not(.dark) body .dispatch-grid-table-container tbody tr.dispatch-grid-row[data-status='canceled']:hover,
+html:not(.dark) body .dispatch-grid-table-container tbody tr.dispatch-grid-row[data-status='cancelled']:hover {
+    background-color: #FECACA !important;
+}
+
+html:not(.dark) body .dispatch-grid-table-container tbody tr.dispatch-grid-row span[data-status='canceled'],
+html:not(.dark) body .dispatch-grid-table-container tbody tr.dispatch-grid-row span[data-status='cancelled'] {
+    background-color: #FFFFFF !important;
+    color: #B91C1C !important;
+    border: 1px solid #EF4444 !important;
+}
+
+/* Light Mode Kanban Board: crisp light columns/cards framed by the obsidian shell */
+html:not(.dark) body .kanban-board {
+    background-color: var(--fl-bg-canvas) !important;
+    color: var(--fl-text-primary) !important;
+}
+
+html:not(.dark) body .kanban-board .kanban-column,
+html:not(.dark) body .kanban-board .kanban-column[data-column-id] {
+    background: #F8FAFC !important;
+    background-color: #F8FAFC !important;
+    border: 1px solid #E2E8F0 !important;
+    color: #0F172A !important;
+    overflow: hidden;
+}
+
+html:not(.dark) body .kanban-board .kanban-column-title {
+    display: inline-flex;
+    align-items: center;
+}
+
+html:not(.dark) body .kanban-board .kanban-column[data-column-id] .kanban-column-title::before {
+    content: '';
+    display: inline-block;
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 9999px;
+    margin-right: 0.5rem;
+    flex-shrink: 0;
+    background-color: #38BDF8;
+}
+
+html:not(.dark) body .kanban-board .kanban-card {
+    background-color: #FFFFFF !important;
+    border: 1px solid #E2E8F0 !important;
+    border-left: 4px solid #38BDF8 !important;
+    color: #0F172A !important;
+    overflow: hidden !important;
+}
+
+html:not(.dark) body .kanban-board .kanban-card .kanban-card-content,
+html:not(.dark) body .kanban-board .kanban-column[data-column-id] .kanban-card .kanban-card-content {
+    border-top: 0 none transparent !important;
+    border-top-width: 0 !important;
+    border-top-color: transparent !important;
+}
+
+/* Light Mode Kanban 7-Stage Column Headers, Dots, Counts & Card Left Borders */
+html:not(.dark) body .kanban-board .kanban-column[data-column-id='created'],
+html:not(.dark) body .kanban-board .kanban-column[data-column-id='draft'],
+html:not(.dark) body .kanban-board .kanban-column[data-column-id='pending'],
+html:not(.dark) body .kanban-board .kanban-column[data-column-id='unassigned'] {
+    border-top: 3px solid #38BDF8 !important;
+}
+
+html:not(.dark) body .kanban-board .kanban-column[data-column-id='created'] > .kanban-column-header,
+html:not(.dark) body .kanban-board .kanban-column[data-column-id='draft'] > .kanban-column-header,
+html:not(.dark) body .kanban-board .kanban-column[data-column-id='pending'] > .kanban-column-header,
+html:not(.dark) body .kanban-board .kanban-column[data-column-id='unassigned'] > .kanban-column-header {
+    background-color: rgba(56, 189, 248, 0.14) !important;
+    border-bottom: 1px solid rgba(56, 189, 248, 0.45) !important;
+}
+
+html:not(.dark) body .kanban-board .kanban-column[data-column-id='created'] .kanban-column-title,
+html:not(.dark) body .kanban-board .kanban-column[data-column-id='draft'] .kanban-column-title,
+html:not(.dark) body .kanban-board .kanban-column[data-column-id='pending'] .kanban-column-title,
+html:not(.dark) body .kanban-board .kanban-column[data-column-id='unassigned'] .kanban-column-title {
+    color: #0369A1 !important;
+}
+
+html:not(.dark) body .kanban-board .kanban-column[data-column-id='created'] .kanban-column-title::before,
+html:not(.dark) body .kanban-board .kanban-column[data-column-id='draft'] .kanban-column-title::before,
+html:not(.dark) body .kanban-board .kanban-column[data-column-id='pending'] .kanban-column-title::before,
+html:not(.dark) body .kanban-board .kanban-column[data-column-id='unassigned'] .kanban-column-title::before {
+    background-color: #38BDF8 !important;
+}
+
+html:not(.dark) body .kanban-board .kanban-column[data-column-id='created'] .kanban-column-count,
+html:not(.dark) body .kanban-board .kanban-column[data-column-id='draft'] .kanban-column-count,
+html:not(.dark) body .kanban-board .kanban-column[data-column-id='pending'] .kanban-column-count,
+html:not(.dark) body .kanban-board .kanban-column[data-column-id='unassigned'] .kanban-column-count {
+    background-color: rgba(56, 189, 248, 0.14) !important;
+    color: #0369A1 !important;
+    border: 1px solid #38BDF8 !important;
+}
+
+html:not(.dark) body .kanban-board .kanban-column[data-column-id='created'] .kanban-card,
+html:not(.dark) body .kanban-board .kanban-column[data-column-id='draft'] .kanban-card,
+html:not(.dark) body .kanban-board .kanban-column[data-column-id='pending'] .kanban-card,
+html:not(.dark) body .kanban-board .kanban-column[data-column-id='unassigned'] .kanban-card {
+    border-left: 4px solid #38BDF8 !important;
+}
+
+html:not(.dark) body .kanban-board .kanban-column[data-column-id='dispatched'] {
+    border-top: 3px solid #60A5FA !important;
+}
+
+html:not(.dark) body .kanban-board .kanban-column[data-column-id='dispatched'] > .kanban-column-header {
+    background-color: rgba(96, 165, 250, 0.14) !important;
+    border-bottom: 1px solid rgba(96, 165, 250, 0.45) !important;
+}
+
+html:not(.dark) body .kanban-board .kanban-column[data-column-id='dispatched'] .kanban-column-title {
+    color: #1D4ED8 !important;
+}
+
+html:not(.dark) body .kanban-board .kanban-column[data-column-id='dispatched'] .kanban-column-title::before {
+    background-color: #60A5FA !important;
+}
+
+html:not(.dark) body .kanban-board .kanban-column[data-column-id='dispatched'] .kanban-column-count {
+    background-color: rgba(96, 165, 250, 0.14) !important;
+    color: #1D4ED8 !important;
+    border: 1px solid #60A5FA !important;
+}
+
+html:not(.dark) body .kanban-board .kanban-column[data-column-id='dispatched'] .kanban-card {
+    border-left: 4px solid #60A5FA !important;
+}
+
+html:not(.dark) body .kanban-board .kanban-column[data-column-id='started'],
+html:not(.dark) body .kanban-board .kanban-column[data-column-id='en_route'],
+html:not(.dark) body .kanban-board .kanban-column[data-column-id='enroute'],
+html:not(.dark) body .kanban-board .kanban-column[data-column-id='enroute_pickup'],
+html:not(.dark) body .kanban-board .kanban-column[data-column-id='driver_enroute'] {
+    border-top: 3px solid #FBBF24 !important;
+}
+
+html:not(.dark) body .kanban-board .kanban-column[data-column-id='started'] > .kanban-column-header,
+html:not(.dark) body .kanban-board .kanban-column[data-column-id='en_route'] > .kanban-column-header,
+html:not(.dark) body .kanban-board .kanban-column[data-column-id='enroute'] > .kanban-column-header,
+html:not(.dark) body .kanban-board .kanban-column[data-column-id='enroute_pickup'] > .kanban-column-header,
+html:not(.dark) body .kanban-board .kanban-column[data-column-id='driver_enroute'] > .kanban-column-header {
+    background-color: rgba(251, 191, 36, 0.14) !important;
+    border-bottom: 1px solid rgba(251, 191, 36, 0.45) !important;
+}
+
+html:not(.dark) body .kanban-board .kanban-column[data-column-id='started'] .kanban-column-title,
+html:not(.dark) body .kanban-board .kanban-column[data-column-id='en_route'] .kanban-column-title,
+html:not(.dark) body .kanban-board .kanban-column[data-column-id='enroute'] .kanban-column-title,
+html:not(.dark) body .kanban-board .kanban-column[data-column-id='enroute_pickup'] .kanban-column-title,
+html:not(.dark) body .kanban-board .kanban-column[data-column-id='driver_enroute'] .kanban-column-title {
+    color: #B45309 !important;
+}
+
+html:not(.dark) body .kanban-board .kanban-column[data-column-id='started'] .kanban-column-title::before,
+html:not(.dark) body .kanban-board .kanban-column[data-column-id='en_route'] .kanban-column-title::before,
+html:not(.dark) body .kanban-board .kanban-column[data-column-id='enroute'] .kanban-column-title::before,
+html:not(.dark) body .kanban-board .kanban-column[data-column-id='enroute_pickup'] .kanban-column-title::before,
+html:not(.dark) body .kanban-board .kanban-column[data-column-id='driver_enroute'] .kanban-column-title::before {
+    background-color: #FBBF24 !important;
+}
+
+html:not(.dark) body .kanban-board .kanban-column[data-column-id='started'] .kanban-column-count,
+html:not(.dark) body .kanban-board .kanban-column[data-column-id='en_route'] .kanban-column-count,
+html:not(.dark) body .kanban-board .kanban-column[data-column-id='enroute'] .kanban-column-count,
+html:not(.dark) body .kanban-board .kanban-column[data-column-id='enroute_pickup'] .kanban-column-count,
+html:not(.dark) body .kanban-board .kanban-column[data-column-id='driver_enroute'] .kanban-column-count {
+    background-color: rgba(251, 191, 36, 0.14) !important;
+    color: #B45309 !important;
+    border: 1px solid #FBBF24 !important;
+}
+
+html:not(.dark) body .kanban-board .kanban-column[data-column-id='started'] .kanban-card,
+html:not(.dark) body .kanban-board .kanban-column[data-column-id='en_route'] .kanban-card,
+html:not(.dark) body .kanban-board .kanban-column[data-column-id='enroute'] .kanban-card,
+html:not(.dark) body .kanban-board .kanban-column[data-column-id='enroute_pickup'] .kanban-card,
+html:not(.dark) body .kanban-board .kanban-column[data-column-id='driver_enroute'] .kanban-card {
+    border-left: 4px solid #FBBF24 !important;
+}
+
+html:not(.dark) body .kanban-board .kanban-column[data-column-id='on_location'],
+html:not(.dark) body .kanban-board .kanban-column[data-column-id='arrived'] {
+    border-top: 3px solid #2DD4BF !important;
+}
+
+html:not(.dark) body .kanban-board .kanban-column[data-column-id='on_location'] > .kanban-column-header,
+html:not(.dark) body .kanban-board .kanban-column[data-column-id='arrived'] > .kanban-column-header {
+    background-color: rgba(45, 212, 191, 0.14) !important;
+    border-bottom: 1px solid rgba(45, 212, 191, 0.45) !important;
+}
+
+html:not(.dark) body .kanban-board .kanban-column[data-column-id='on_location'] .kanban-column-title,
+html:not(.dark) body .kanban-board .kanban-column[data-column-id='arrived'] .kanban-column-title {
+    color: #0F766E !important;
+}
+
+html:not(.dark) body .kanban-board .kanban-column[data-column-id='on_location'] .kanban-column-title::before,
+html:not(.dark) body .kanban-board .kanban-column[data-column-id='arrived'] .kanban-column-title::before {
+    background-color: #2DD4BF !important;
+}
+
+html:not(.dark) body .kanban-board .kanban-column[data-column-id='on_location'] .kanban-column-count,
+html:not(.dark) body .kanban-board .kanban-column[data-column-id='arrived'] .kanban-column-count {
+    background-color: rgba(45, 212, 191, 0.14) !important;
+    color: #0F766E !important;
+    border: 1px solid #2DD4BF !important;
+}
+
+html:not(.dark) body .kanban-board .kanban-column[data-column-id='on_location'] .kanban-card,
+html:not(.dark) body .kanban-board .kanban-column[data-column-id='arrived'] .kanban-card {
+    border-left: 4px solid #2DD4BF !important;
+}
+
+html:not(.dark) body .kanban-board .kanban-column[data-column-id='pob'],
+html:not(.dark) body .kanban-board .kanban-column[data-column-id='passenger_on_board'],
+html:not(.dark) body .kanban-board .kanban-column[data-column-id='in_progress'],
+html:not(.dark) body .kanban-board .kanban-column[data-column-id='in-progress'] {
+    border-top: 3px solid #39FF14 !important;
+}
+
+html:not(.dark) body .kanban-board .kanban-column[data-column-id='pob'] > .kanban-column-header,
+html:not(.dark) body .kanban-board .kanban-column[data-column-id='passenger_on_board'] > .kanban-column-header,
+html:not(.dark) body .kanban-board .kanban-column[data-column-id='in_progress'] > .kanban-column-header,
+html:not(.dark) body .kanban-board .kanban-column[data-column-id='in-progress'] > .kanban-column-header {
+    background-color: rgba(57, 255, 20, 0.14) !important;
+    border-bottom: 1px solid rgba(57, 255, 20, 0.45) !important;
+}
+
+html:not(.dark) body .kanban-board .kanban-column[data-column-id='pob'] .kanban-column-title,
+html:not(.dark) body .kanban-board .kanban-column[data-column-id='passenger_on_board'] .kanban-column-title,
+html:not(.dark) body .kanban-board .kanban-column[data-column-id='in_progress'] .kanban-column-title,
+html:not(.dark) body .kanban-board .kanban-column[data-column-id='in-progress'] .kanban-column-title {
+    color: #15803D !important;
+}
+
+html:not(.dark) body .kanban-board .kanban-column[data-column-id='pob'] .kanban-column-title::before,
+html:not(.dark) body .kanban-board .kanban-column[data-column-id='passenger_on_board'] .kanban-column-title::before,
+html:not(.dark) body .kanban-board .kanban-column[data-column-id='in_progress'] .kanban-column-title::before,
+html:not(.dark) body .kanban-board .kanban-column[data-column-id='in-progress'] .kanban-column-title::before {
+    background-color: #39FF14 !important;
+}
+
+html:not(.dark) body .kanban-board .kanban-column[data-column-id='pob'] .kanban-column-count,
+html:not(.dark) body .kanban-board .kanban-column[data-column-id='passenger_on_board'] .kanban-column-count,
+html:not(.dark) body .kanban-board .kanban-column[data-column-id='in_progress'] .kanban-column-count,
+html:not(.dark) body .kanban-board .kanban-column[data-column-id='in-progress'] .kanban-column-count {
+    background-color: rgba(57, 255, 20, 0.14) !important;
+    color: #15803D !important;
+    border: 1px solid #39FF14 !important;
+}
+
+html:not(.dark) body .kanban-board .kanban-column[data-column-id='pob'] .kanban-card,
+html:not(.dark) body .kanban-board .kanban-column[data-column-id='passenger_on_board'] .kanban-card,
+html:not(.dark) body .kanban-board .kanban-column[data-column-id='in_progress'] .kanban-card,
+html:not(.dark) body .kanban-board .kanban-column[data-column-id='in-progress'] .kanban-card {
+    border-left: 4px solid #39FF14 !important;
+}
+
+html:not(.dark) body .kanban-board .kanban-column[data-column-id='completed'] {
+    border-top: 3px solid #22C55E !important;
+}
+
+html:not(.dark) body .kanban-board .kanban-column[data-column-id='completed'] > .kanban-column-header {
+    background-color: rgba(34, 197, 94, 0.14) !important;
+    border-bottom: 1px solid rgba(34, 197, 94, 0.45) !important;
+}
+
+html:not(.dark) body .kanban-board .kanban-column[data-column-id='completed'] .kanban-column-title {
+    color: #15803D !important;
+}
+
+html:not(.dark) body .kanban-board .kanban-column[data-column-id='completed'] .kanban-column-title::before {
+    background-color: #22C55E !important;
+}
+
+html:not(.dark) body .kanban-board .kanban-column[data-column-id='completed'] .kanban-column-count {
+    background-color: rgba(34, 197, 94, 0.14) !important;
+    color: #15803D !important;
+    border: 1px solid #22C55E !important;
+}
+
+html:not(.dark) body .kanban-board .kanban-column[data-column-id='completed'] .kanban-card {
+    border-left: 4px solid #22C55E !important;
+}
+
+html:not(.dark) body .kanban-board .kanban-column[data-column-id='canceled'],
+html:not(.dark) body .kanban-board .kanban-column[data-column-id='cancelled'] {
+    border-top: 3px solid #F87171 !important;
+}
+
+html:not(.dark) body .kanban-board .kanban-column[data-column-id='canceled'] > .kanban-column-header,
+html:not(.dark) body .kanban-board .kanban-column[data-column-id='cancelled'] > .kanban-column-header {
+    background-color: rgba(248, 113, 113, 0.14) !important;
+    border-bottom: 1px solid rgba(248, 113, 113, 0.45) !important;
+}
+
+html:not(.dark) body .kanban-board .kanban-column[data-column-id='canceled'] .kanban-column-title,
+html:not(.dark) body .kanban-board .kanban-column[data-column-id='cancelled'] .kanban-column-title {
+    color: #B91C1C !important;
+}
+
+html:not(.dark) body .kanban-board .kanban-column[data-column-id='canceled'] .kanban-column-title::before,
+html:not(.dark) body .kanban-board .kanban-column[data-column-id='cancelled'] .kanban-column-title::before {
+    background-color: #F87171 !important;
+}
+
+html:not(.dark) body .kanban-board .kanban-column[data-column-id='canceled'] .kanban-column-count,
+html:not(.dark) body .kanban-board .kanban-column[data-column-id='cancelled'] .kanban-column-count {
+    background-color: rgba(248, 113, 113, 0.14) !important;
+    color: #B91C1C !important;
+    border: 1px solid #F87171 !important;
+}
+
+html:not(.dark) body .kanban-board .kanban-column[data-column-id='canceled'] .kanban-card,
+html:not(.dark) body .kanban-board .kanban-column[data-column-id='cancelled'] .kanban-card {
+    border-left: 4px solid #F87171 !important;
+}
+
+/* Light Mode Unified 7-Stage <Badge> Status Pills & Dots */
+html:not(.dark) body .status-badge.created-status-badge > span,
+html:not(.dark) body .status-badge.draft-status-badge > span,
+html:not(.dark) body .status-badge.pending-status-badge > span,
+html:not(.dark) body .status-badge.unassigned-status-badge > span {
+    background-color: rgba(56, 189, 248, 0.14) !important;
+    color: #0369A1 !important;
+    border: 1px solid #38BDF8 !important;
+    text-transform: uppercase !important;
+    font-weight: 700 !important;
+}
+
+html:not(.dark) body .status-badge.created-status-badge > span svg,
+html:not(.dark) body .status-badge.draft-status-badge > span svg,
+html:not(.dark) body .status-badge.pending-status-badge > span svg,
+html:not(.dark) body .status-badge.unassigned-status-badge > span svg {
+    color: #38BDF8 !important;
+}
+
+html:not(.dark) body .status-badge.dispatched-status-badge > span {
+    background-color: rgba(96, 165, 250, 0.14) !important;
+    color: #1D4ED8 !important;
+    border: 1px solid #60A5FA !important;
+    text-transform: uppercase !important;
+    font-weight: 700 !important;
+}
+
+html:not(.dark) body .status-badge.dispatched-status-badge > span svg {
+    color: #60A5FA !important;
+}
+
+html:not(.dark) body .status-badge.started-status-badge > span,
+html:not(.dark) body .status-badge.en-route-status-badge > span,
+html:not(.dark) body .status-badge.enroute-status-badge > span,
+html:not(.dark) body .status-badge.enroute-pickup-status-badge > span,
+html:not(.dark) body .status-badge.driver-enroute-status-badge > span {
+    background-color: rgba(251, 191, 36, 0.14) !important;
+    color: #B45309 !important;
+    border: 1px solid #FBBF24 !important;
+    text-transform: uppercase !important;
+    font-weight: 700 !important;
+}
+
+html:not(.dark) body .status-badge.started-status-badge > span svg,
+html:not(.dark) body .status-badge.en-route-status-badge > span svg,
+html:not(.dark) body .status-badge.enroute-status-badge > span svg,
+html:not(.dark) body .status-badge.enroute-pickup-status-badge > span svg,
+html:not(.dark) body .status-badge.driver-enroute-status-badge > span svg {
+    color: #FBBF24 !important;
+}
+
+html:not(.dark) body .status-badge.on-location-status-badge > span,
+html:not(.dark) body .status-badge.arrived-status-badge > span {
+    background-color: rgba(45, 212, 191, 0.14) !important;
+    color: #0F766E !important;
+    border: 1px solid #2DD4BF !important;
+    text-transform: uppercase !important;
+    font-weight: 700 !important;
+}
+
+html:not(.dark) body .status-badge.on-location-status-badge > span svg,
+html:not(.dark) body .status-badge.arrived-status-badge > span svg {
+    color: #2DD4BF !important;
+}
+
+html:not(.dark) body .status-badge.pob-status-badge > span,
+html:not(.dark) body .status-badge.passenger-on-board-status-badge > span,
+html:not(.dark) body .status-badge.in-progress-status-badge > span {
+    background-color: rgba(57, 255, 20, 0.14) !important;
+    color: #15803D !important;
+    border: 1px solid #39FF14 !important;
+    text-transform: uppercase !important;
+    font-weight: 700 !important;
+}
+
+html:not(.dark) body .status-badge.pob-status-badge > span svg,
+html:not(.dark) body .status-badge.passenger-on-board-status-badge > span svg,
+html:not(.dark) body .status-badge.in-progress-status-badge > span svg {
+    color: #39FF14 !important;
+}
+
+html:not(.dark) body .status-badge.completed-status-badge > span {
+    background-color: rgba(34, 197, 94, 0.14) !important;
+    color: #15803D !important;
+    border: 1px solid #22C55E !important;
+    text-transform: uppercase !important;
+    font-weight: 700 !important;
+}
+
+html:not(.dark) body .status-badge.completed-status-badge > span svg {
+    color: #22C55E !important;
+}
+
+html:not(.dark) body .status-badge.canceled-status-badge > span,
+html:not(.dark) body .status-badge.cancelled-status-badge > span {
+    background-color: rgba(248, 113, 113, 0.14) !important;
+    color: #B91C1C !important;
+    border: 1px solid #F87171 !important;
+    text-transform: uppercase !important;
+    font-weight: 700 !important;
+}
+
+html:not(.dark) body .status-badge.canceled-status-badge > span svg,
+html:not(.dark) body .status-badge.cancelled-status-badge > span svg {
+    color: #F87171 !important;
+}
+
+
+/* ==========================================================================
+   12. Right-Hand Ride Details Slide-Out Drawer (Identical Dark Obsidian /
+       Slate Palette Across Both Dark & Light Modes: #131A29 outer drawer +
+       #0F172A / #111827 inset section cards for ACTIVITY, NOTES, DETAILS, TRACKING)
+   ========================================================================== */
+
+html body .next-content-overlay.next-content-overlay-pos-right .next-content-overlay-panel-container,
+html body .next-content-overlay .next-content-overlay-panel-container {
+    border-color: var(--fl-border) !important;
+}
+
+html body .next-content-overlay > .next-content-overlay-panel-container > .next-content-overlay-panel,
+html body .next-content-overlay > .next-content-overlay-panel-container > .next-content-overlay-panel .next-content-overlay-panel-body,
+html body .content-overlay .content-overlay-content {
+    background-color: var(--fl-bg-surface) !important;
+    border-color: var(--fl-border) !important;
+    color: var(--fl-text-primary) !important;
+}
+
+/* Header bar (tracking ID, QR code wrapper, Edit, Change Status, close X, minimize/maximize) */
+html body .next-content-overlay .next-content-overlay-panel-header,
+html body .next-content-overlay .resource-panel-header {
+    background-color: var(--fl-bg-surface) !important;
+    border-bottom: 1px solid var(--fl-border) !important;
+    color: var(--fl-text-primary) !important;
+}
+
+html body .next-content-overlay .resource-panel-header .font-semibold,
+html body .next-content-overlay .next-content-overlay-panel-title {
+    color: var(--fl-text-primary) !important;
+}
+
+/* Keep QR code & barcode badge containers crisp white so codes remain scannable */
+html body .next-content-overlay .bg-white:has(> img),
+html body .next-content-overlay .tracking-intelligence-labels .bg-white {
+    background-color: #FFFFFF !important;
+}
+
+/* Close X / minimize / maximize icon buttons in drawer header */
+html body .next-content-overlay .next-content-overlay-panel-cancel-button,
+html body .next-content-overlay .next-content-overlay-panel-maximize-button,
+html body .next-content-overlay .next-content-overlay-panel-minimize-button {
+    background-color: var(--fl-bg-input) !important;
+    border: 1px solid #334155 !important;
+    color: #E2E8F0 !important;
+}
+
+html body .next-content-overlay .next-content-overlay-panel-cancel-button:hover,
+html body .next-content-overlay .next-content-overlay-panel-maximize-button:hover,
+html body .next-content-overlay .next-content-overlay-panel-minimize-button:hover {
+    background-color: #243047 !important;
+    border-color: #475569 !important;
+    color: #FFFFFF !important;
+}
+
+html body .next-content-overlay .next-content-overlay-panel-cancel-button svg,
+html body .next-content-overlay .next-content-overlay-panel-maximize-button svg,
+html body .next-content-overlay .next-content-overlay-panel-minimize-button svg {
+    color: inherit !important;
+}
+
+/* Overview / Invoice TabNavigation inside slide-out drawer */
+html body .next-content-overlay .tab-navigation {
+    --tab-bg-primary: #131A29;
+    --tab-bg-secondary: #1C2436;
+    --tab-border-color: #1E293B;
+    --tab-text-primary: #F8FAFC;
+    --tab-text-secondary: #94A3B8;
+    --tab-text-hover: #FFFFFF;
+    --tab-hover-bg: #1C2436;
+    --tab-active-indicator: #39FF14;
+    --tab-focus-ring: #39FF14;
+    --tab-close-hover: #334155;
+    background-color: var(--fl-bg-surface) !important;
+    color: var(--fl-text-primary) !important;
+}
+
+html body .next-content-overlay .tab-list {
+    background-color: var(--fl-bg-surface) !important;
+    border-bottom: 1px solid var(--fl-border) !important;
+}
+
+html body .next-content-overlay .tab-item {
+    color: var(--fl-text-muted) !important;
+}
+
+html body .next-content-overlay .tab-item:hover:not(.tab-item--disabled) {
+    color: var(--fl-text-primary) !important;
+}
+
+html body .next-content-overlay .tab-item--active {
+    color: var(--fl-lime) !important;
+    border-bottom-color: var(--fl-lime) !important;
+}
+
+html body .next-content-overlay .tab-content,
+html body .next-content-overlay .details-wrapper {
+    background-color: var(--fl-bg-surface) !important;
+    color: var(--fl-text-primary) !important;
+}
+
+/* Inset darker section cards (#0F172A / #111827) for ACTIVITY, NOTES, DETAILS, TRACKING & all sub-panels */
+html body .next-content-overlay .details-wrapper .next-content-panel-wrapper,
+html body .next-content-overlay .next-content-panel-wrapper {
+    margin: 0.625rem 0.75rem !important;
+    border-radius: 0.625rem !important;
+    background-color: #0F172A !important;
+    border: 1px solid var(--fl-border) !important;
+    overflow: hidden;
+}
+
+html body .next-content-overlay .details-wrapper .next-content-panel-wrapper .next-content-panel-container .next-content-panel > .next-content-panel-header,
+html body .next-content-overlay .next-content-panel-wrapper .next-content-panel-container .next-content-panel > .next-content-panel-header,
+html body .next-content-overlay .next-content-panel-wrapper.bordered-top .next-content-panel-container .next-content-panel > .next-content-panel-header,
+html body .next-content-overlay .next-content-panel-wrapper.bordered .next-content-panel-container .next-content-panel > .next-content-panel-header,
+html body .next-content-overlay .next-content-panel-wrapper.bordered-classic .next-content-panel-container .next-content-panel > .next-content-panel-header,
+html body .next-content-overlay .next-content-panel-wrapper.bordered-inline .next-content-panel-container .next-content-panel > .next-content-panel-header {
+    background-color: #111827 !important;
+    border-top: none !important;
+    border-bottom: 1px solid var(--fl-border) !important;
+    color: var(--fl-text-primary) !important;
+    margin-bottom: 0 !important;
+}
+
+html body .next-content-overlay .next-content-panel-wrapper .next-content-panel-container .next-content-panel > .next-content-panel-body,
+html body .next-content-overlay .next-content-panel-wrapper.bordered-classic .next-content-panel-container .next-content-panel > .next-content-panel-body {
+    background-color: #0F172A !important;
+    border-color: var(--fl-border) !important;
+    color: var(--fl-text-primary) !important;
+}
+
+html body .next-content-overlay .next-content-panel-wrapper .next-content-panel-header-left,
+html body .next-content-overlay .next-content-panel-wrapper .next-content-panel-header-left .panel-title,
+html body .next-content-overlay .next-content-panel-wrapper .next-content-panel-header-left .panel-title span,
+html body .next-content-overlay .next-content-panel-wrapper .next-content-panel-header-left .icon-container svg {
+    color: #E2E8F0 !important;
+}
+
+/* Override ember-ui `body[data-theme='light'] a { color: #1f2937 }` inside the dark drawer */
+html body .next-content-overlay a:not(.btn):not(.next-dd-item) {
+    color: #E2E8F0 !important;
+}
+
+html body .next-content-overlay a:not(.btn):not(.next-dd-item):hover {
+    color: #FFFFFF !important;
+}
+
+html body .next-content-overlay a[href^='tel:'] {
+    color: #4ADE80 !important;
+}
+
+/* Field labels, values, dividers, Activity list & green completion checkmarks */
+html body .next-content-overlay .field-info-container > .field-name,
+html body .next-content-overlay .text-gray-500,
+html body .next-content-overlay .text-gray-600,
+html body .next-content-overlay .text-gray-400 {
+    color: var(--fl-text-muted) !important;
+}
+
+html body .next-content-overlay .field-info-container > .field-value,
+html body .next-content-overlay .text-gray-900,
+html body .next-content-overlay .text-gray-800,
+html body .next-content-overlay .text-gray-700,
+html body .next-content-overlay .order-activity-list-item .text-gray-900 {
+    color: var(--fl-text-primary) !important;
+}
+
+html body .next-content-overlay .field-info-container.dashed-bottom,
+html body .next-content-overlay .border-gray-200,
+html body .next-content-overlay .border-gray-300 {
+    border-color: var(--fl-border) !important;
+}
+
+/* Preserve vivid green completion checkmarks in ACTIVITY */
+html body .next-content-overlay .order-activity-list .border-green-500 {
+    border-color: #22C55E !important;
+    background-color: rgba(34, 197, 94, 0.14) !important;
+}
+
+html body .next-content-overlay .order-activity-list .text-green-500,
+html body .next-content-overlay .order-activity-list .text-green-500 svg {
+    color: #22C55E !important;
+}
+
+/* Empty states & inset cards (NOTES / ACTIVITY / TIMELINE / TRACKING) */
+html body .next-content-overlay .bg-gray-50,
+html body .next-content-overlay .bg-gray-100,
+html body .next-content-overlay .tracking-intelligence-cell,
+html body .next-content-overlay .tracking-intelligence-destination,
+html body .next-content-overlay .tracking-intelligence-distance,
+html body .next-content-overlay .tracking-intelligence-diagnostics,
+html body .next-content-overlay .tracking-intelligence-labels {
+    background-color: #111827 !important;
+    border-color: var(--fl-border) !important;
+    color: var(--fl-text-primary) !important;
+}
+
+html body .next-content-overlay .tracking-intelligence-cell__value,
+html body .next-content-overlay .tracking-intelligence-destination__label,
+html body .next-content-overlay .tracking-intelligence-distance__row strong,
+html body .next-content-overlay .tracking-intelligence-diagnostics summary {
+    color: var(--fl-text-primary) !important;
+}
+
+html body .next-content-overlay .tracking-intelligence-cell__label,
+html body .next-content-overlay .tracking-intelligence-cell__sub,
+html body .next-content-overlay .tracking-intelligence-destination__address,
+html body .next-content-overlay .tracking-intelligence-distance__row span,
+html body .next-content-overlay .tracking-intelligence-distance__foot {
+    color: var(--fl-text-muted) !important;
+}
+
+/* Secondary / default buttons inside the slide-out drawer (Edit, Change Status, Get Ride Label, etc.) */
+html body .next-content-overlay .btn.btn-default,
+html body .next-content-overlay a.btn.btn-default,
+html body .next-content-overlay button.btn.btn-default,
+html body .next-content-overlay .tracking-intelligence-footer__button {
+    background-color: var(--fl-bg-input) !important;
+    border: 1px solid #334155 !important;
+    color: var(--fl-text-primary) !important;
+}
+
+html body .next-content-overlay .btn.btn-default:hover:not(:disabled),
+html body .next-content-overlay a.btn.btn-default:hover:not(:disabled),
+html body .next-content-overlay button.btn.btn-default:hover:not(:disabled),
+html body .next-content-overlay .tracking-intelligence-footer__button:hover:not(:disabled) {
+    background-color: #243047 !important;
+    border-color: #475569 !important;
+    color: #FFFFFF !important;
+}
+
+html body .next-content-overlay .btn.btn-default svg,
+html body .next-content-overlay button.btn.btn-default svg {
+    color: #CBD5E1 !important;
+}
+
+/* High-contrast status badges inside the dark Ride Details drawer (identical in both modes) */
+html body .next-content-overlay .status-badge.created-status-badge > span,
+html body .next-content-overlay .status-badge.draft-status-badge > span,
+html body .next-content-overlay .status-badge.pending-status-badge > span,
+html body .next-content-overlay .status-badge.unassigned-status-badge > span {
+    background-color: rgba(56, 189, 248, 0.16) !important;
+    color: #38BDF8 !important;
+    border: 1px solid #38BDF8 !important;
+}
+
+html body .next-content-overlay .status-badge.dispatched-status-badge > span {
+    background-color: rgba(129, 140, 248, 0.18) !important;
+    color: #818CF8 !important;
+    border: 1px solid #818CF8 !important;
+}
+
+html body .next-content-overlay .status-badge.started-status-badge > span,
+html body .next-content-overlay .status-badge.en-route-status-badge > span,
+html body .next-content-overlay .status-badge.enroute-status-badge > span,
+html body .next-content-overlay .status-badge.enroute-pickup-status-badge > span,
+html body .next-content-overlay .status-badge.driver-enroute-status-badge > span {
+    background-color: rgba(251, 191, 36, 0.16) !important;
+    color: #FBBF24 !important;
+    border: 1px solid #FBBF24 !important;
+}
+
+html body .next-content-overlay .status-badge.on-location-status-badge > span,
+html body .next-content-overlay .status-badge.arrived-status-badge > span {
+    background-color: rgba(45, 212, 191, 0.16) !important;
+    color: #2DD4BF !important;
+    border: 1px solid #2DD4BF !important;
+}
+
+html body .next-content-overlay .status-badge.pob-status-badge > span,
+html body .next-content-overlay .status-badge.passenger-on-board-status-badge > span,
+html body .next-content-overlay .status-badge.in-progress-status-badge > span {
+    background-color: rgba(251, 146, 60, 0.18) !important;
+    color: #FB923C !important;
+    border: 1px solid #FB923C !important;
+}
+
+html body .next-content-overlay .status-badge.completed-status-badge > span {
+    background-color: rgba(34, 197, 94, 0.16) !important;
+    color: #22C55E !important;
+    border: 1px solid #22C55E !important;
+}
+
+html body .next-content-overlay .status-badge.canceled-status-badge > span,
+html body .next-content-overlay .status-badge.cancelled-status-badge > span {
+    background-color: rgba(248, 113, 113, 0.16) !important;
+    color: #F87171 !important;
+    border: 1px solid #F87171 !important;
+}

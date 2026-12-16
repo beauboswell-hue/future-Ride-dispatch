@@ -107,6 +107,8 @@
                     @onClick={{if menuItem._virtual (fn this.universe.transitionMenuItem (concat this.routePrefix "virtual") menuItem) menuItem.onClick}}
                     @menuItem={{menuItem}}
                     @route={{if menuItem._virtual null (if menuItem.route (if menuItem.isAbsolute menuItem.route (concat this.routePrefix menuItem.route)) null)}}
+                    class={{menuItem.itemClass}}
+                    data-sidebar-item={{menuItem.sidebarKey}}
                     @icon={{menuItem.icon}}
                     @iconComponent={{menuItem.iconComponent}}
                     @iconComponentOptions={{menuItem.iconComponentOptions}}

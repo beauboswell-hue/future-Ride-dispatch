@@ -1,0 +1,18 @@
+<div class="fl-theme-toggle-row px-1">
+    <button
+        type="button"
+        role="switch"
+        aria-checked={{if this.isDark "true" "false"}}
+        aria-label={{if this.isDark "Switch to Light Mode" "Switch to Dark Mode"}}
+        class="fl-theme-toggle-btn next-header-dd-menu-item next-dd-item w-full justify-between"
+        {{on "click" this.toggleTheme}}
+    >
+        <span class="fl-theme-toggle-label flex items-center">
+            <FaIcon @icon={{if this.isDark "moon" "sun"}} @size="sm" class="mr-2 fl-theme-toggle-icon" />
+            <span>{{if this.isDark "Dark Mode" "Light Mode"}}</span>
+        </span>
+        <span class="fl-theme-toggle-switch {{if this.isDark 'is-dark' 'is-light'}}" aria-hidden="true">
+            <span class="fl-theme-toggle-knob"></span>
+        </span>
+    </button>
+</div>
