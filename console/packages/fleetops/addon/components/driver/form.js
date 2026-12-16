@@ -1,5 +1,6 @@
 import Component from '@glimmer/component';
 import { inject as service } from '@ember/service';
+import { action } from '@ember/object';
 import { task } from 'ember-concurrency';
 
 export default class DriverFormComponent extends Component {
@@ -63,6 +64,25 @@ export default class DriverFormComponent extends Component {
                 },
             },
         ];
+    }
+
+    /**
+     * The API creates or links a new driver's login account from the driver's own
+     * name, email and phone, and the serializer never sends `user`. Existing drivers
+     * are left alone: saving these fields would overwrite their current login.
+     */
+    @action selectUser(user) {
+        const { resource } = this.args;
+
+        resource.set('user', user);
+
+        if (resource.isNew) {
+            resource.setProperties({
+                name: user?.name ?? null,
+                email: user?.email ?? null,
+                phone: user?.phone ?? null,
+            });
+        }
     }
 
     @task *handlePhotoUpload(file) {

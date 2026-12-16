@@ -10,7 +10,7 @@
                     @triggerClass="form-select form-input"
                     @infiniteScroll={{false}}
                     @renderInPlace={{true}}
-                    @onChange={{fn (mut @resource.user)}}
+                    @onChange={{this.selectUser}}
                     @permission="fleet-ops update-user-for driver"
                     as |model|
                 >
