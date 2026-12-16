@@ -481,15 +481,31 @@ class DispatchActions
             $duration = 'until_date';
         }
 
-        $plan = $series->plan($source, $frequency, $duration, $until);
+        $details = array_intersect_key($in, array_flip(RideSeriesService::SUPPLIED_DETAILS));
+        $plan    = $series->plan($source, $frequency, $duration, $until, $details);
+        if (!empty($plan['missing_fields']) || !empty($plan['invalid_fields'])) {
+            return [
+                'ok'             => false,
+                'errors'         => $plan['errors'],
+                'missing_fields' => $plan['missing_fields'],
+                'invalid_fields' => $plan['invalid_fields'],
+                'hint'           => 'Ask the dispatcher for these details (never guess them), then call prepare_make_series again with ' . implode(', ', RideSeriesService::SUPPLIED_DETAILS) . ' as needed. Any other detail has to be fixed on the ride itself in the console.',
+            ];
+        }
         if (!$plan['ok']) {
             return ['ok' => false, 'errors' => $plan['errors'], 'hint' => 'frequency: weekly|biweekly|daily|monthly; duration: 1m|2m|3m|6m|12m or until_date with until_date=YYYY-MM-DD.'];
         }
 
-        $passenger = data_get($source->meta, 'passenger_name') ?: data_get($source, 'customer.name') ?: '—';
-        $fields    = [
+        $values = $plan['values'];
+        $fields = [
             ['label' => 'Ride', 'value' => $source->public_id],
-            ['label' => 'Passenger', 'value' => $passenger],
+            ['label' => 'Passenger', 'value' => $values['passenger_name']],
+            ['label' => 'Phone', 'value' => $values['passenger_phone']],
+            ['label' => 'Pickup', 'value' => $values['pickup_address']],
+            ['label' => 'Drop-off', 'value' => $values['dropoff_address']],
+            ['label' => 'Vehicle', 'value' => $values['vehicle_type']],
+            ['label' => 'Passengers', 'value' => $values['passenger_count']],
+            ['label' => 'Child seats', 'value' => $values['child_seats']],
             ['label' => 'Repeat', 'value' => RideSeriesService::FREQUENCIES[$frequency]],
             ['label' => 'New rides', 'value' => $plan['count']],
             ['label' => 'Dates', 'value' => $plan['dates'][0]->format('D M j, Y') . ' → ' . end($plan['dates'])->format('D M j, Y')],
@@ -501,6 +517,7 @@ class DispatchActions
             'frequency'  => $frequency,
             'duration'   => $duration,
             'until_date' => $until,
+            'details'    => $details,
             'count'      => $plan['count'],
         ], [
             'title'   => 'Make Ride Series',
@@ -755,7 +772,7 @@ class DispatchActions
             throw new AssistantException($denied['errors'][0], 403);
         }
         $source = $this->orderByUuid($p['order_uuid']);
-        $result = $this->seriesService()->makeSeries($source, $p['frequency'], $p['duration'], $p['until_date'] ?? null);
+        $result = $this->seriesService()->makeSeries($source, $p['frequency'], $p['duration'], $p['until_date'] ?? null, $p['details'] ?? []);
         if (empty($result['ok'])) {
             throw new AssistantException($result['errors'][0] ?? 'Could not create the series.', 422);
         }

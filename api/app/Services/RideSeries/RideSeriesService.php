@@ -6,6 +6,7 @@ use App\Jobs\SendRideSeriesSummary;
 use App\Jobs\SyncRideSeriesCalendar;
 use App\Observers\OrderObserver;
 use App\Services\AiDispatch\DispatchActions;
+use App\Services\Booking\BookingRequirements;
 use Carbon\Carbon;
 use Fleetbase\FleetOps\Models\Contact;
 use Fleetbase\FleetOps\Models\Order;
@@ -39,6 +40,9 @@ class RideSeriesService
 
     /** Upper bound on rides created by one request (a year of weekly rides fits; a year of daily rides does not). */
     public const MAX_RIDES = 120;
+
+    /** Required details the dispatcher may supply for the new rides when the source ride lacks them. */
+    public const SUPPLIED_DETAILS = ['passenger_phone', 'vehicle_type', 'passenger_count', 'child_seats'];
 
     public const CLOSED_STATUSES = ['completed', 'canceled', 'cancelled'];
 
@@ -76,11 +80,14 @@ class RideSeriesService
     // ================================================================ make series
 
     /**
-     * Work out the dates a series would create, without writing anything.
+     * Work out the dates a series would create, without writing anything. The new rides need the same
+     * details as any other booking (BookingRequirements): from the source ride, or from $details.
      *
-     * @return array{ok: bool, errors?: string[], dates?: Carbon[], count?: int, preview?: string, first?: string, last?: string}
+     * @param array $details SUPPLIED_DETAILS values that replace the source ride's
+     *
+     * @return array{ok: bool, errors?: string[], missing_fields?: string[], invalid_fields?: array, values?: array, dates?: Carbon[], count?: int, preview?: string, first?: string, last?: string}
      */
-    public function plan(Order $source, string $frequency, string $duration, ?string $untilDate = null): array
+    public function plan(Order $source, string $frequency, string $duration, ?string $untilDate = null, array $details = []): array
     {
         $errors = [];
         if (!isset(self::FREQUENCIES[$frequency])) {
@@ -150,8 +157,20 @@ class RideSeriesService
             return ['ok' => false, 'errors' => ['That would create ' . count($dates) . ' rides; the limit is ' . self::MAX_RIDES . ' per series. Choose a shorter duration.']];
         }
 
+        $check = $this->checkDetails($source, $details, $dates[0]);
+        if ($problems = BookingRequirements::messages($check)) {
+            return [
+                'ok'             => false,
+                // One sentence: the console dialog shows only the first error.
+                'errors'         => ["{$source->public_id} can't be repeated yet. " . str_replace('_', ' ', implode(' ', $problems)) . ' Update the ride, or ask Ask AI to make the series and give it these details.'],
+                'missing_fields' => $check['missing'],
+                'invalid_fields' => $check['invalid'],
+            ];
+        }
+
         return [
             'ok'      => true,
+            'values'  => $check['values'],
             'dates'   => $dates,
             'count'   => count($dates),
             'preview' => $this->previewText($start, $frequency, $dates),
@@ -166,6 +185,17 @@ class RideSeriesService
                     . ' (' . $start->format('D M j') . ').'
                 : null,
         ];
+    }
+
+    /** The 9 required booking details for the first new ride; see BookingRequirements::check(). */
+    protected function checkDetails(Order $source, array $details, Carbon $first): array
+    {
+        $fields  = (new DispatchActions($this->companyUuid, $this->userUuid, $this->timezone))->copySource($source)['fields'];
+        $details = array_filter(array_intersect_key($details, array_flip(self::SUPPLIED_DETAILS)), fn ($v) => $v !== null && $v !== '');
+        $in      = array_merge($fields, $details, ['pickup_date' => $first->format('Y-m-d'), 'pickup_time' => $first->format('H:i')]);
+
+        // Required fields only: an unusable optional email on the source ride must not block a series.
+        return BookingRequirements::check(array_intersect_key($in, array_flip(BookingRequirements::REQUIRED)), $this->timezone);
     }
 
     /**
@@ -321,9 +351,9 @@ class RideSeriesService
      * Create the series: tag the source as sequence 1 and create one copy per planned date, all in
      * one transaction (all or nothing), with per-ride SMS/calendar suppressed.
      */
-    public function makeSeries(Order $source, string $frequency, string $duration, ?string $untilDate = null): array
+    public function makeSeries(Order $source, string $frequency, string $duration, ?string $untilDate = null, array $details = []): array
     {
-        $plan = $this->plan($source, $frequency, $duration, $untilDate);
+        $plan = $this->plan($source, $frequency, $duration, $untilDate, $details);
         if (!$plan['ok']) {
             return ['ok' => false, 'status' => 'invalid', 'errors' => $plan['errors']];
         }
@@ -331,26 +361,24 @@ class RideSeriesService
         $actions = new DispatchActions($this->companyUuid, $this->userUuid, $this->timezone);
         $copy    = $actions->copySource($source);
         $fields  = $copy['fields'];
+        $values  = $plan['values'];
 
         if (!$copy['pickup_place'] || !$copy['dropoff_place']) {
             return ['ok' => false, 'status' => 'invalid', 'errors' => ["{$source->public_id} has no pickup or drop-off place to copy."]];
-        }
-        if (trim((string) ($fields['passenger_name'] ?? '')) === '') {
-            return ['ok' => false, 'status' => 'invalid', 'errors' => ["{$source->public_id} has no passenger name to copy."]];
         }
 
         $seriesId  = (string) Str::uuid();
         $customer  = $source->customer_uuid && Contact::where(['uuid' => $source->customer_uuid, 'company_uuid' => $this->companyUuid])->exists() ? $source->customer_uuid : null;
         $base      = [
-            'passenger_name'         => (string) $fields['passenger_name'],
-            'passenger_phone'        => $fields['passenger_phone'] ?: null,
+            'passenger_name'         => $values['passenger_name'],
+            'passenger_phone'        => $values['passenger_phone'],
             'passenger_email'        => $fields['passenger_email'] ?: null,
             'pickup_address'         => $fields['pickup_address'],
             'dropoff_address'        => $fields['dropoff_address'],
-            'vehicle_type'           => $fields['vehicle_type'] ?: null,
-            'passenger_count'        => $this->intOrNull($fields['passenger_count']),
+            'vehicle_type'           => $values['vehicle_type'],
+            'passenger_count'        => $values['passenger_count'],
             'luggage_count'          => $this->intOrNull($fields['luggage_count']),
-            'child_seats'            => $this->intOrNull($fields['child_seats']),
+            'child_seats'            => $values['child_seats'],
             'flight_number'          => null, // flights differ per date
             'notes'                  => $fields['notes'] ?: null,
             'customer_uuid'          => $customer,

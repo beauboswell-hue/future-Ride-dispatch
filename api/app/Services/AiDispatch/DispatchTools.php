@@ -5,6 +5,7 @@ namespace App\Services\AiDispatch;
 use App\Services\Booking\BookingRequirements;
 use Carbon\Carbon;
 use App\Services\BookingPlaceResolver;
+use App\Services\RideSeries\RideSeriesService;
 use Fleetbase\FleetOps\Models\Contact;
 use Fleetbase\FleetOps\Models\Driver;
 use Fleetbase\FleetOps\Models\Order;
@@ -194,7 +195,7 @@ class DispatchTools
             ],
             [
                 'name'        => 'prepare_make_series',
-                'description' => 'PREPARE (does not save) a Ride Series: repeat an existing ride (copied passenger, trip, vehicle, fare, notes and time of day; driver unassigned) on a schedule. Shows ONE "Make Ride Series" card with the exact count and date range for the dispatcher to approve. Example: "Make Casey Rivers\'s Sunday ride a weekly series for 6 months" → find the ride with search_orders_by_customer, then frequency=weekly, duration=6m. Max 120 rides, 12 months.',
+                'description' => 'PREPARE (does not save) a Ride Series: repeat an existing ride (copied passenger, trip, vehicle, fare, notes and time of day; driver unassigned) on a schedule. Shows ONE "Make Ride Series" card with the exact count and date range for the dispatcher to approve. Example: "Make Casey Rivers\'s Sunday ride a weekly series for 6 months" → find the ride with search_orders_by_customer, then frequency=weekly, duration=6m. Max 120 rides, 12 months. The new rides need the same 9 details as any booking; if the ride lacks a usable phone, vehicle, passenger count or child seats, ask the dispatcher and pass them here.',
                 'parameters'  => [
                     'type'       => 'object',
                     'properties' => [
@@ -202,7 +203,7 @@ class DispatchTools
                         'frequency'  => ['type' => 'string', 'enum' => ['weekly', 'biweekly', 'daily', 'monthly'], 'description' => 'weekly (default), biweekly = every 2 weeks, daily, monthly.'],
                         'duration'   => ['type' => 'string', 'enum' => ['1m', '2m', '3m', '6m', '12m', 'until_date'], 'description' => 'How long the series runs from this ride: 1m..12m months, or until_date.'],
                         'until_date' => ['type' => 'string', 'description' => 'Only with duration=until_date: last date to include, YYYY-MM-DD (company timezone).'],
-                    ],
+                    ] + array_intersect_key(BookingRequirements::schemaProperties(''), array_flip(RideSeriesService::SUPPLIED_DETAILS)),
                     'required'   => ['order_id', 'duration'],
                 ],
             ],
