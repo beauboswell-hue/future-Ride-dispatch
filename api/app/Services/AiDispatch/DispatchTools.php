@@ -146,7 +146,7 @@ class DispatchTools
                 'parameters'  => [
                     'type'       => 'object',
                     'properties' => [
-                        'customer_query' => ['type' => 'string', 'description' => 'Passenger name (full or partial, e.g. "Todd Schwartz"), phone number or email.'],
+                        'customer_query' => ['type' => 'string', 'description' => 'Passenger name (full or partial, e.g. "Jordan Lee"), phone number or email.'],
                         'date_from'      => ['type' => 'string', 'description' => 'Optional earliest pickup date, YYYY-MM-DD (or today/tomorrow/yesterday), company timezone.'],
                         'date_to'        => ['type' => 'string', 'description' => 'Optional latest pickup date, YYYY-MM-DD (or today/tomorrow/yesterday), company timezone.'],
                         'status'         => ['type' => 'string', 'description' => 'Optional status group (all, active, in_progress, upcoming, completed, canceled) or exact status code. Defaults to all.'],
@@ -184,7 +184,7 @@ class DispatchTools
             ],
             [
                 'name'        => 'prepare_duplicate_ride',
-                'description' => 'PREPARE (does not save) a duplicate of an existing ride (Fleetbase order) for a new pickup date/time, e.g. "duplicate Atul Gupta\'s last ride for a week from today". Passenger, phone, email, the trip (pickup, stops, drop-off), vehicle choice, pax, child seats, luggage, notes and any stored fare carry over. The driver is left unassigned unless "driver" is given. Shows a "Create Ride" card the dispatcher must approve. Find the source ride with search_orders_by_customer first. Any other field passed here overrides the copied value.',
+                'description' => 'PREPARE (does not save) a duplicate of an existing ride (Fleetbase order) for a new pickup date/time, e.g. "duplicate Casey Rivers\'s last ride for a week from today". Passenger, phone, email, the trip (pickup, stops, drop-off), vehicle choice, pax, child seats, luggage, notes and any stored fare carry over. The driver is left unassigned unless "driver" is given. Shows a "Create Ride" card the dispatcher must approve. Find the source ride with search_orders_by_customer first. Any other field passed here overrides the copied value.',
                 'parameters'  => $copyParams,
             ],
             [
@@ -194,7 +194,7 @@ class DispatchTools
             ],
             [
                 'name'        => 'prepare_make_series',
-                'description' => 'PREPARE (does not save) a Ride Series: repeat an existing ride (copied passenger, trip, vehicle, fare, notes and time of day; driver unassigned) on a schedule. Shows ONE "Make Ride Series" card with the exact count and date range for the dispatcher to approve. Example: "Make Atul Gupta\'s Sunday ride a weekly series for 6 months" → find the ride with search_orders_by_customer, then frequency=weekly, duration=6m. Max 120 rides, 12 months.',
+                'description' => 'PREPARE (does not save) a Ride Series: repeat an existing ride (copied passenger, trip, vehicle, fare, notes and time of day; driver unassigned) on a schedule. Shows ONE "Make Ride Series" card with the exact count and date range for the dispatcher to approve. Example: "Make Casey Rivers\'s Sunday ride a weekly series for 6 months" → find the ride with search_orders_by_customer, then frequency=weekly, duration=6m. Max 120 rides, 12 months.',
                 'parameters'  => [
                     'type'       => 'object',
                     'properties' => [
