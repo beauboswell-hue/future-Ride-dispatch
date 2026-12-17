@@ -9,8 +9,10 @@ use App\Services\AiDispatch\AssistantException;
 use App\Services\AiDispatch\DispatchAssistant;
 use App\Services\AiDispatch\DispatchTools;
 use App\Services\Booking\BookingRequirements;
+use App\Services\Drivers\DriverOnboarding;
 use App\Services\Timezone\PickupTimezone;
 use Carbon\Carbon;
+use Fleetbase\FleetOps\Exceptions\ProfileIdentityConflictException;
 use Fleetbase\Models\Company;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -22,6 +24,8 @@ use Illuminate\Support\Facades\Log;
  *
  *   create_booking   every valid key; creates a ride through A2ABookingService once all required details are given
  *   ask_dispatch_ai  MCP_DISPATCH_KEYS only; the Ask AI assistant with its read-only tools
+ *   create_driver    MCP_DISPATCH_KEYS only; adds a driver who signs in to Navigator by SMS code
+ *   send_navigator_magic_link  MCP_DISPATCH_KEYS only; texts a driver the app stores + signed 30-min setup link
  */
 class McpController extends Controller
 {
@@ -143,6 +147,46 @@ class McpController extends Controller
                 ],
                 'annotations' => ['readOnlyHint' => true, 'openWorldHint' => false],
             ];
+
+            $dryRun = ['type' => 'boolean', 'default' => false, 'description' => 'Only validate and preview; change nothing and send nothing.'];
+
+            $tools[] = [
+                'name'        => 'create_driver',
+                'title'       => 'Create a driver',
+                'description' => 'Add a chauffeur to Future Limo dispatch so they can sign in to the Navigator driver app with their mobile number and a 6-digit SMS code. '
+                    . 'If a driver with this phone number already exists, nothing is changed and that driver is returned with status "already_exists". '
+                    . 'After creating, call send_navigator_magic_link to text them the app setup link.',
+                'inputSchema' => [
+                    'type'       => 'object',
+                    'properties' => [
+                        'name'    => ['type' => 'string', 'minLength' => 1, 'maxLength' => 255, 'description' => "Driver's full name."],
+                        'phone'   => $string('Driver\'s mobile number, preferably E.164 (+12015550123). US numbers in other formats such as (201) 555-0123 are converted to E.164.'),
+                        'email'   => $string('Optional email address.'),
+                        'notes'   => ['type' => 'string', 'maxLength' => 2000, 'description' => 'Optional internal notes about the driver.'],
+                        'dry_run' => $dryRun,
+                    ],
+                    'required'   => ['name', 'phone'],
+                ],
+                'annotations' => ['readOnlyHint' => false, 'destructiveHint' => false, 'idempotentHint' => true, 'openWorldHint' => false],
+            ];
+
+            $tools[] = [
+                'name'        => 'send_navigator_magic_link',
+                'title'       => 'Text a driver the Navigator setup link',
+                'description' => 'Text an existing driver the Navigator app download links and a one-tap link that connects the app to Future Limo. '
+                    . 'The link expires in 30 minutes; their 6-digit login code then comes from +1 888-866-9741. '
+                    . 'Sends a real SMS from +1 888-866-9741, at most ' . DriverOnboarding::LINKS_PER_PHONE_PER_HOUR . ' per number per hour, so call it once per request.',
+                'inputSchema' => [
+                    'type'       => 'object',
+                    'properties' => [
+                        'phone'    => $string('The driver\'s mobile number in E.164 (+12015550123), as registered with create_driver.'),
+                        'platform' => ['type' => 'string', 'enum' => DriverOnboarding::PLATFORMS, 'default' => 'auto', 'description' => 'Which store link to include: ios, android, or auto (both).'],
+                        'dry_run'  => $dryRun,
+                    ],
+                    'required'   => ['phone'],
+                ],
+                'annotations' => ['readOnlyHint' => false, 'destructiveHint' => false, 'idempotentHint' => false, 'openWorldHint' => true],
+            ];
         }
 
         return $tools;
@@ -164,6 +208,12 @@ class McpController extends Controller
 
         if ($name === 'ask_dispatch_ai') {
             return $this->result($id, $this->askDispatchAi($args));
+        }
+        if ($name === 'create_driver') {
+            return $this->result($id, $this->createDriver($caller, $args));
+        }
+        if ($name === 'send_navigator_magic_link') {
+            return $this->result($id, $this->sendNavigatorMagicLink($caller, $args));
         }
 
         $book = fn () => $this->createBooking($caller, $args, $internal);
@@ -225,6 +275,64 @@ class McpController extends Controller
         }
 
         return $this->toolText(BookingRequirements::CONFIRMATION, false, ['status' => 'received', 'reference' => $order->public_id]);
+    }
+
+    protected function onboarding(): DriverOnboarding
+    {
+        return new DriverOnboarding(A2ABookingService::companyUuid());
+    }
+
+    protected function dryRun(array $args): bool
+    {
+        return filter_var($args['dry_run'] ?? false, FILTER_VALIDATE_BOOLEAN);
+    }
+
+    protected function createDriver(string $caller, array $args): array
+    {
+        [$values, $errors] = DriverOnboarding::validateCreate($args);
+        if ($errors) {
+            return $this->toolText('No driver was created. ' . implode(' ', $errors) . ' Ask the user for the correct details, then call create_driver again.', true, [
+                'error' => 'validation_failed', 'invalid_fields' => $errors,
+            ]);
+        }
+
+        // Retries and double calls for the same number must not race each other into two accounts.
+        try {
+            $out = Cache::lock('mcp-create-driver:' . $values['phone'], 30)->block(15, fn () => $this->onboarding()->createDriver($values, $caller, $this->dryRun($args)));
+        } catch (ProfileIdentityConflictException $e) {
+            return $this->toolText('No driver was created: ' . $e->getMessage(), true, ['error' => 'identity_conflict', 'field' => $e->getField(), 'phone' => $values['phone']]);
+        }
+
+        return $this->toolText($out['message'], false, $out);
+    }
+
+    protected function sendNavigatorMagicLink(string $caller, array $args): array
+    {
+        $phone = DriverOnboarding::normalizePhone($args['phone'] ?? null);
+        if (!$phone) {
+            return $this->toolText('phone must be the driver\'s mobile number in E.164 form, e.g. +12015550123.', true, ['error' => 'validation_failed', 'invalid_fields' => ['phone' => 'invalid']]);
+        }
+        $platform = strtolower(trim((string) ($args['platform'] ?? 'auto'))) ?: 'auto';
+        if (!in_array($platform, DriverOnboarding::PLATFORMS, true)) {
+            return $this->toolText('platform must be one of: ' . implode(', ', DriverOnboarding::PLATFORMS) . '.', true, ['error' => 'validation_failed', 'invalid_fields' => ['platform' => 'invalid']]);
+        }
+
+        // Team test calls with the suppression header never text anyone.
+        $dryRun = $this->dryRun($args) || request()->header('X-MCP-Suppress-Notifications') === '1';
+
+        [$payload, $error] = $this->onboarding()->sendMagicLink($phone, $platform, $caller, $dryRun);
+        if ($error) {
+            return $this->toolText($error, true, $payload);
+        }
+
+        $text = $dryRun
+            ? 'Dry run: no text was sent. This is the message the driver would get (link masked):' . "\n\n" . $payload['message_preview']
+            : 'Sent the Navigator setup text to ' . $phone . '. The link expires in ' . $payload['expires_in_minutes'] . ' minutes; if it expires, call this tool again.';
+        if (!empty($payload['warnings'])) {
+            $text .= "\n\nWarning: " . implode(' ', $payload['warnings']);
+        }
+
+        return $this->toolText($text, false, $payload);
     }
 
     protected function askDispatchAi(array $args): array
