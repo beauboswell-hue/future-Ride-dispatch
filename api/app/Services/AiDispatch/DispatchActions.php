@@ -5,10 +5,12 @@ namespace App\Services\AiDispatch;
 use App\Observers\OrderObserver;
 use App\Services\Booking\BookingRequirements;
 use App\Services\BookingPlaceResolver;
+use App\Services\Drivers\DriverOnboarding;
 use App\Services\RideSeries\RideSeriesService;
 use App\Services\WebBookingNoteFormatter;
 use Carbon\Carbon;
 use Fleetbase\FleetOps\Events\OrderReady;
+use Fleetbase\FleetOps\Exceptions\ProfileIdentityConflictException;
 use Fleetbase\FleetOps\Flow\Activity;
 use Fleetbase\FleetOps\Models\Contact;
 use Fleetbase\FleetOps\Models\Driver;
@@ -69,6 +71,8 @@ class DispatchActions
         'status:dispatched'=> 'dispatch order',
         'status:canceled'  => 'cancel order',
         'status:*'         => 'update order',
+        'create_driver'    => 'create driver',
+        'navigator_link'   => 'update driver',
     ];
 
     public function __construct(
@@ -569,6 +573,127 @@ class DispatchActions
         ], []);
     }
 
+    // ---------------------------------------------------------------- drivers (logic lives in DriverOnboarding)
+
+    public function prepareCreateDriver(array $in): array
+    {
+        if ($denied = $this->denied('create_driver')) {
+            return $denied;
+        }
+        [$values, $errors] = DriverOnboarding::validateCreate($in);
+        if ($errors) {
+            return ['ok' => false, 'errors' => array_values($errors)];
+        }
+
+        try {
+            $check = $this->onboarding()->createDriver($values, $this->actorName(), true, 'ask-ai', $this->userUuid);
+        } catch (ProfileIdentityConflictException $e) {
+            return ['ok' => false, 'errors' => [$e->getMessage()]];
+        }
+        if ($check['status'] === 'already_exists') {
+            return ['ok' => false, 'already_exists' => true, 'driver_id' => $check['driver_id'], 'errors' => [$check['message'] . ' To text them the app setup link, use prepare_send_navigator_magic_link.']];
+        }
+
+        $warnings = isset($check['link_note']) ? [$check['link_note']] : [];
+
+        return $this->storePending('create_driver', $values, [
+            'title'   => 'Create Driver',
+            'summary' => "Add {$values['name']} as a driver who signs in to the Navigator app by SMS code.",
+            'fields'  => array_values(array_filter([
+                ['label' => 'Name', 'value' => $values['name']],
+                ['label' => 'Phone', 'value' => $values['phone']],
+                isset($values['email']) ? ['label' => 'Email', 'value' => $values['email']] : null,
+                isset($values['notes']) ? ['label' => 'Notes', 'value' => Str::limit($values['notes'], 120)] : null,
+            ])),
+            'effects' => ['Creates the driver and their Navigator login (no text is sent)'],
+            'date'    => null,
+        ], $warnings);
+    }
+
+    public function prepareSendNavigatorLink(array $in): array
+    {
+        if ($denied = $this->denied('navigator_link')) {
+            return $denied;
+        }
+        $phone = DriverOnboarding::normalizePhone($in['phone'] ?? null);
+        if (!$phone) {
+            return ['ok' => false, 'errors' => ['phone must be the driver\'s mobile number, e.g. +12015550123.']];
+        }
+        $platform = strtolower(trim((string) ($in['platform'] ?? 'auto'))) ?: 'auto';
+        if (!in_array($platform, DriverOnboarding::PLATFORMS, true)) {
+            return ['ok' => false, 'errors' => ['platform must be one of: ' . implode(', ', DriverOnboarding::PLATFORMS) . '.']];
+        }
+
+        // Dry run: checks the driver and builds the message; sends nothing.
+        [$preview, $error] = $this->onboarding()->sendMagicLink($phone, $platform, $this->actorName(), true);
+        if ($error) {
+            return ['ok' => false, 'errors' => [$error]];
+        }
+        if (DriverOnboarding::linksRemaining($phone) < 1) {
+            return ['ok' => false, 'errors' => ['This number already got ' . DriverOnboarding::LINKS_PER_PHONE_PER_HOUR . ' setup links in the last hour. Try again later.']];
+        }
+
+        return $this->storePending('navigator_link', ['phone' => $phone, 'platform' => $platform], [
+            'title'   => 'Text Navigator Setup Link',
+            'summary' => "Text {$preview['driver_name']} the Navigator app download links and a one-tap setup link.",
+            'fields'  => [
+                ['label' => 'Driver', 'value' => $preview['driver_name'] . ' (' . $preview['driver_id'] . ')'],
+                ['label' => 'Phone', 'value' => $phone],
+                ['label' => 'Platform', 'value' => ['auto' => 'Auto (iPhone + Android links)', 'ios' => 'iPhone', 'android' => 'Android'][$platform]],
+            ],
+            'effects' => ['Sends a real SMS from +1 888-866-9741', 'The link expires 30 minutes after approval'],
+            'date'    => null,
+        ], $preview['warnings'] ?? []);
+    }
+
+    protected function executeCreateDriver(array $p): array
+    {
+        if ($denied = $this->denied('create_driver')) {
+            throw new AssistantException($denied['errors'][0], 403);
+        }
+
+        try {
+            $out = Cache::lock('mcp-create-driver:' . $p['phone'], 30)->block(15, fn () => $this->onboarding()->createDriver($p, $this->actorName(), false, 'ask-ai', $this->userUuid));
+        } catch (ProfileIdentityConflictException $e) {
+            throw new AssistantException($e->getMessage(), 409);
+        }
+
+        return ['message' => $out['message'], 'order_public_id' => null, 'date' => null, 'driver_id' => $out['driver_id'], 'driver_status' => $out['status']];
+    }
+
+    protected function executeSendNavigatorLink(array $p): array
+    {
+        if ($denied = $this->denied('navigator_link')) {
+            throw new AssistantException($denied['errors'][0], 403);
+        }
+
+        [$payload, $error] = $this->onboarding()->sendMagicLink($p['phone'], $p['platform'], $this->actorName());
+        if ($error) {
+            throw new AssistantException($error, ($payload['error'] ?? '') === 'rate_limited' ? 429 : 422);
+        }
+
+        return [
+            'message'         => "Texted the Navigator setup link to {$payload['driver_name']} ({$payload['phone']}). It expires in {$payload['expires_in_minutes']} minutes.",
+            'order_public_id' => null,
+            'date'            => null,
+            'twilio_sid'      => $payload['twilio_sid'],
+            'link_preview'    => $payload['link_preview'],
+        ];
+    }
+
+    protected function onboarding(): DriverOnboarding
+    {
+        return new DriverOnboarding($this->companyUuid);
+    }
+
+    /** "Jane Doe (console)": the console user recorded as onboarded_by. */
+    protected function actorName(): string
+    {
+        $name = User::where('uuid', $this->userUuid)->value('name') ?: $this->userUuid;
+
+        return "{$name} (console)";
+    }
+
     protected function seriesService(): RideSeriesService
     {
         return new RideSeriesService($this->companyUuid, $this->userUuid, $this->timezone);
@@ -615,6 +740,8 @@ class DispatchActions
                 'update_order_status' => $this->executeUpdateStatus($pending['params']),
                 'make_series'         => $this->executeMakeSeries($pending['params']),
                 'cancel_series'       => $this->executeCancelSeries($pending['params']),
+                'create_driver'       => $this->executeCreateDriver($pending['params']),
+                'navigator_link'      => $this->executeSendNavigatorLink($pending['params']),
                 default               => throw new AssistantException('Unknown action type.', 422),
             };
 
@@ -923,7 +1050,8 @@ class DispatchActions
         if ($user->isAdmin()) {
             return null;
         }
-        $required = Permission::findByNames(["fleet-ops {$ability}", 'fleet-ops * order', 'fleet-ops *']);
+        $resource = Str::afterLast($ability, ' ');
+        $required = Permission::findByNames(["fleet-ops {$ability}", "fleet-ops * {$resource}", 'fleet-ops *']);
         if ($required->isNotEmpty() && $user->doesntHavePermissions($required)) {
             return ['ok' => false, 'errors' => ["You don't have the \"{$ability}\" permission."]];
         }
@@ -1022,6 +1150,17 @@ class DispatchActions
             $d = $drivers->firstWhere('public_id', $query);
 
             return $d ? ['driver' => $d] : ['error' => "No active driver {$query}."];
+        }
+
+        // A phone number (any format) matches on the driver's phone.
+        if (($e164 = DriverOnboarding::normalizePhone($query)) !== null) {
+            $byPhone = $drivers->filter(fn (Driver $d) => DispatchTools::driverPhone($d) === $e164);
+            if ($byPhone->count() === 1) {
+                return ['driver' => $byPhone->first()];
+            }
+            if ($byPhone->isEmpty()) {
+                return ['error' => "No active driver has the phone number {$e164}."];
+            }
         }
 
         $needle = Str::lower($query);

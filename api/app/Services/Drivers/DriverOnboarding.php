@@ -170,7 +170,7 @@ class DriverOnboarding
      *
      * @throws ProfileIdentityConflictException when the phone/email belongs to an account that can't be a driver here
      */
-    public function createDriver(array $values, string $caller, bool $dryRun = false): array
+    public function createDriver(array $values, string $caller, bool $dryRun = false, string $via = 'mcp', ?string $actorUuid = null): array
     {
         $phone = $values['phone'];
 
@@ -199,17 +199,21 @@ class DriverOnboarding
         }
 
         if ($dryRun) {
-            return [
+            $linkNote = $lookup['account']
+                ? 'A ' . ($lookup['staff'] ? 'team member' : 'driver') . ' account with this ' . ($lookup['account']->phone && static::normalizePhone($lookup['account']->phone) === $phone ? 'phone' : 'email') . ' exists and would be linked.'
+                : null;
+
+            return array_filter([
                 'driver_id' => null,
                 'name'      => $values['name'],
                 'phone'     => $phone,
                 'status'    => 'dry_run',
-                'message'   => 'Dry run: the details are valid and no driver has this phone number. Nothing was created.'
-                    . ($lookup['account'] ? ' A ' . ($lookup['staff'] ? 'team member' : 'driver') . ' account with this ' . ($lookup['account']->phone && static::normalizePhone($lookup['account']->phone) === $phone ? 'phone' : 'email') . ' exists and would be linked.' : ''),
-            ];
+                'link_note' => $linkNote,
+                'message'   => 'Dry run: the details are valid and no driver has this phone number. Nothing was created.' . ($linkNote ? " {$linkNote}" : ''),
+            ], fn ($v, $k) => $v !== null || $k === 'driver_id', ARRAY_FILTER_USE_BOTH);
         }
 
-        $driver = DB::transaction(function () use ($values, $phone, $caller) {
+        $driver = DB::transaction(function () use ($values, $phone, $caller, $via, $actorUuid) {
             $user = ProfileAccountManager::resolveForProfile(
                 $this->companyUuid,
                 'driver',
@@ -232,14 +236,15 @@ class DriverOnboarding
                 'status'       => 'active',
                 'meta'         => array_filter([
                     'notes'         => $values['notes'] ?? null,
-                    'onboarded_via' => 'mcp',
-                    'onboarded_by'  => $caller,
+                    'onboarded_via'      => $via,
+                    'onboarded_by'       => $caller,
+                    'onboarded_by_uuid'  => $actorUuid,
                 ]),
             ]);
         });
 
         $driver->load('user');
-        Log::info('[mcp] driver created', ['caller' => $caller, 'driver' => $driver->public_id, 'phone' => static::maskPhone($phone)]);
+        Log::info("[{$via}] driver created", ['caller' => $caller, 'driver' => $driver->public_id, 'phone' => static::maskPhone($phone)]);
 
         return [
             'driver_id'       => $driver->public_id,
@@ -248,7 +253,7 @@ class DriverOnboarding
             'status'          => 'created',
             'sms_login_ready' => true,
             'message'         => "Driver {$values['name']} was created ({$driver->public_id}) and can sign in to the Navigator app with this phone number by SMS code."
-                . ' Next: call send_navigator_magic_link with the same phone to text them the app setup link.',
+                . ' Next: text them the Navigator app setup link.',
         ];
     }
 
@@ -293,6 +298,17 @@ class DriverOnboarding
             . "3) Sign in with this phone number. Your 6-digit login code will come by text from {$from}.";
     }
 
+    public static function limiterKey(string $phone): string
+    {
+        return 'mcp-navigator-link:' . $phone;
+    }
+
+    /** Setup texts this number can still get this hour (shared by MCP and Ask AI). */
+    public static function linksRemaining(string $phone): int
+    {
+        return RateLimiter::remaining(static::limiterKey($phone), static::LINKS_PER_PHONE_PER_HOUR);
+    }
+
     /**
      * @return array [payload, error]: error is a user-facing string when nothing was sent
      */
@@ -301,7 +317,7 @@ class DriverOnboarding
         $user   = $this->findUserByPhone($phone);
         $driver = $user ? $this->findDriverForUser($user) : null;
         if (!$driver) {
-            return [['error' => 'driver_not_found', 'phone' => $phone], 'No driver with this phone number is registered at Future Limo. Create the driver first with create_driver.'];
+            return [['error' => 'driver_not_found', 'phone' => $phone], 'No driver with this phone number is registered at Future Limo. Create the driver first.'];
         }
         if ($user->status === 'inactive') {
             return [['error' => 'login_deactivated', 'phone' => $phone, 'driver_id' => $driver->public_id], "{$user->name}'s Navigator login is deactivated. Reactivate it in the dispatch console first."];
@@ -321,6 +337,7 @@ class DriverOnboarding
             'twilio_sid'         => null,
             'phone'              => $phone,
             'driver_id'          => $driver->public_id,
+            'driver_name'        => $user->name,
             'platform'           => $platform,
             'expires_in_minutes' => NavigatorController::LINK_TTL_MINUTES,
             'expires_at'         => date(DATE_ATOM, $link['expires']),
@@ -343,7 +360,7 @@ class DriverOnboarding
             return [$payload + ['error' => 'sms_not_configured'], 'Twilio is not configured on the server, so no text was sent.'];
         }
 
-        $limiterKey = 'mcp-navigator-link:' . $phone;
+        $limiterKey = static::limiterKey($phone);
         if (RateLimiter::tooManyAttempts($limiterKey, static::LINKS_PER_PHONE_PER_HOUR)) {
             $minutes = (int) ceil(RateLimiter::availableIn($limiterKey) / 60);
 
@@ -359,14 +376,14 @@ class DriverOnboarding
                 'source'       => 'console',
             ]);
         } catch (\Throwable $e) {
-            Log::error('[mcp] navigator link SMS failed', ['caller' => $caller, 'driver' => $driver->public_id, 'phone' => static::maskPhone($phone), 'error' => $e->getMessage()]);
+            Log::error('[driver-onboarding] navigator link SMS failed', ['caller' => $caller, 'driver' => $driver->public_id, 'phone' => static::maskPhone($phone), 'error' => $e->getMessage()]);
 
             return [$payload + ['error' => 'sms_failed'], 'The text could not be sent: ' . mb_strimwidth($e->getMessage(), 0, 160, '…')];
         }
 
         $payload['sent']       = !(is_array($result) && ($result['success'] ?? true) === false);
         $payload['twilio_sid'] = $result['message_id'] ?? null;
-        Log::info('[mcp] navigator link sent', ['caller' => $caller, 'driver' => $driver->public_id, 'phone' => static::maskPhone($phone), 'sid' => $payload['twilio_sid'], 'link' => $preview]);
+        Log::info('[driver-onboarding] navigator link sent', ['caller' => $caller, 'driver' => $driver->public_id, 'phone' => static::maskPhone($phone), 'sid' => $payload['twilio_sid'], 'link' => $preview]);
 
         return $payload['sent']
             ? [$payload, null]

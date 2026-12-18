@@ -5,6 +5,7 @@ namespace App\Services\AiDispatch;
 use App\Services\Booking\BookingRequirements;
 use Carbon\Carbon;
 use App\Services\BookingPlaceResolver;
+use App\Services\Drivers\DriverOnboarding;
 use App\Services\RideSeries\RideSeriesService;
 use Fleetbase\FleetOps\Models\Contact;
 use Fleetbase\FleetOps\Models\Driver;
@@ -14,6 +15,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
+
 
 /**
  * Read-only dispatch tools exposed to the AI assistant.
@@ -225,7 +227,7 @@ class DispatchTools
                     'type'       => 'object',
                     'properties' => [
                         'order_id' => ['type' => 'string', 'description' => 'Order public_id / confirmation number.'],
-                        'driver'   => ['type' => 'string', 'description' => 'Driver name (full or partial) or driver public_id.'],
+                        'driver'   => ['type' => 'string', 'description' => 'Driver name (full or partial), driver public_id, or the driver\'s phone number.'],
                     ],
                     'required'   => ['order_id', 'driver'],
                 ],
@@ -243,8 +245,34 @@ class DispatchTools
                 ],
             ],
             [
+                'name'        => 'prepare_create_driver',
+                'description' => 'PREPARE (does not save) adding a new driver/chauffeur who signs in to the Navigator driver app with their mobile number and a 6-digit SMS code. Shows a "Create Driver" card with the name and the phone converted to E.164 for the dispatcher to approve. If a driver with that phone already exists, it returns them instead (no card). Nothing is texted; use prepare_send_navigator_magic_link afterwards to text the app setup link.',
+                'parameters'  => [
+                    'type'       => 'object',
+                    'properties' => [
+                        'name'  => ['type' => 'string', 'description' => "Driver's full name."],
+                        'phone' => ['type' => 'string', 'description' => "Driver's mobile number, preferably E.164 (+12015550123); US numbers in other formats are converted."],
+                        'email' => ['type' => 'string', 'description' => 'Optional email address.'],
+                        'notes' => ['type' => 'string', 'description' => 'Optional internal notes about the driver.'],
+                    ],
+                    'required'   => ['name', 'phone'],
+                ],
+            ],
+            [
+                'name'        => 'prepare_send_navigator_magic_link',
+                'description' => 'PREPARE (does not send) a text to an existing driver with the Navigator app store links and a one-tap link that connects the app to this company. Shows a "Text Navigator Setup Link" card with the driver, phone and platform; approving it sends a REAL SMS from +1 888-866-9741. The link expires 30 minutes after approval, and their login code then arrives from the same number. At most ' . DriverOnboarding::LINKS_PER_PHONE_PER_HOUR . ' per number per hour.',
+                'parameters'  => [
+                    'type'       => 'object',
+                    'properties' => [
+                        'phone'    => ['type' => 'string', 'description' => "The driver's mobile number in E.164 (+12015550123)."],
+                        'platform' => ['type' => 'string', 'enum' => DriverOnboarding::PLATFORMS, 'description' => 'Which store link to include: ios, android, or auto (both, the default).'],
+                    ],
+                    'required'   => ['phone'],
+                ],
+            ],
+            [
                 'name'        => 'get_drivers_status',
-                'description' => 'List the company\'s drivers with their online/availability status, current job, and the orders assigned to each of them on a date.',
+                'description' => 'List the company\'s drivers with their phone, email, online/availability status, current job, and the orders assigned to each of them on a date.',
                 'parameters'  => [
                     'type'       => 'object',
                     'properties' => ['date' => $date],
@@ -286,7 +314,9 @@ class DispatchTools
                 'prepare_make_series',
                 'prepare_cancel_series',
                 'prepare_assign_driver',
-                'prepare_update_order_status'  => $this->prepare($name, $input),
+                'prepare_update_order_status',
+                'prepare_create_driver',
+                'prepare_send_navigator_magic_link' => $this->prepare($name, $input),
                 default                        => ['error' => "Unknown tool: {$name}"],
             };
         } catch (\InvalidArgumentException $e) {
@@ -385,6 +415,20 @@ class DispatchTools
         ];
     }
 
+    /**
+     * A driver's phone: drivers has no phone column today (Fleet-Ops proxies it from the login account),
+     * so this reads driver.phone if the row ever carries one, else user.phone, in E.164 when it can be.
+     */
+    public static function driverPhone(Driver $driver): ?string
+    {
+        $raw = ($driver->getAttributes()['phone'] ?? null) ?: data_get($driver, 'user.phone');
+        if (!is_string($raw) || trim($raw) === '') {
+            return null;
+        }
+
+        return DriverOnboarding::normalizePhone($raw) ?? trim($raw);
+    }
+
     public function getDriversStatus(?string $date): array
     {
         [$start, $end, $label] = $this->resolveDay($date);
@@ -408,6 +452,8 @@ class DispatchTools
             return [
                 'driver_id'      => $driver->public_id,
                 'name'           => data_get($driver, 'user.name') ?? 'Unnamed driver',
+                'phone'          => self::driverPhone($driver),
+                'email'          => data_get($driver, 'user.email'),
                 'online'         => (bool) $driver->online,
                 'status'         => $driver->status,
                 'current_status' => $driver->current_status,
@@ -586,6 +632,8 @@ class DispatchTools
             'prepare_cancel_series'       => $this->actions->prepareCancelSeries($input),
             'prepare_assign_driver'       => $this->actions->prepareAssignDriver($input),
             'prepare_update_order_status' => $this->actions->prepareUpdateOrderStatus($input),
+            'prepare_create_driver'       => $this->actions->prepareCreateDriver($input),
+            'prepare_send_navigator_magic_link' => $this->actions->prepareSendNavigatorLink($input),
         };
 
         if (!empty($result['pending_action'])) {
