@@ -766,14 +766,29 @@ export default class DispatchGridComponent extends Component {
                 return null;
             };
 
-            const vehicleChoice = cleanVal(order.vehicleChoice !== '-' ? order.vehicleChoice : null) || cleanVal(getValFromSources([
+            // VEHICLE column = the service class the client requested (meta, then the notes'
+            // VEHICLE: line). The assigned vehicle record is only a fallback: it is often the
+            // driver's own car, named after the driver, which is not what was booked.
+            const canonicalVehicleClass = (val) => {
+                const clean = cleanVal(val);
+                if (!clean) return null;
+                if (/executive\s*sedan/i.test(clean)) return 'Executive Sedan';
+                if (/luxury\s*suv/i.test(clean)) return 'Luxury SUV';
+                return clean;
+            };
+            const requestedVehicleClass = canonicalVehicleClass(getValFromSources([
                 'vehicle_selection', 'vehicle_type', 'vehicle', 'selected_vehicle', 'vehicleChoice', 'vehicle_name', 'carChoice', 'car_choice', 'car'
-            ]) || getValFromNotes([
+            ])) || canonicalVehicleClass(getValFromNotes([
                 /VEHICLE:\s*([^|\r\n]+)/i,
                 /Car:\s*([^|\r\n]+)/i,
                 /CAR_CHOICE:\s*([^|\r\n]+)/i,
                 /Vehicle\s*Choice:\s*([^|\r\n]+)/i
-            ])) || '-';
+            ]));
+            const assigned = order.vehicle_assigned;
+            const vehicleChoice = requestedVehicleClass
+                || cleanVal(assigned?.displayName || assigned?.display_name || assigned?.name)
+                || cleanVal(order.vehicleChoice !== '-' ? order.vehicleChoice : null)
+                || '-';
 
             const paxCount = cleanVal(order.paxCount !== '-' ? order.paxCount : null) || cleanVal(getValFromSources([
                 'passenger_count', 'passengers', 'pax', 'pax_count', 'paxCount', 'num_passengers'

@@ -3164,3 +3164,22 @@ html body .next-content-overlay .status-badge.cancelled-status-badge > span {
     color: #F87171 !important;
     border: 1px solid #F87171 !important;
 }
+
+/* Sidebar Resources -> Drivers status dot. The generic nav-item icon rule above forces
+   every sidebar icon to #CBD5E1 !important, which hid online/offline. These selectors are
+   more specific (and come later) so the dot always reflects driver.online, incl. hover/active. */
+html body nav.next-sidebar .next-driver-listing .driver-nav-item .next-nav-item-icon-container svg.driver-status-dot.driver-status-online,
+html body nav.next-sidebar .next-driver-listing .driver-nav-item:hover .next-nav-item-icon-container svg.driver-status-dot.driver-status-online,
+html body nav.next-sidebar .next-driver-listing .driver-nav-item.active .next-nav-item-icon-container svg.driver-status-dot.driver-status-online {
+    color: #22C55E !important;
+    opacity: 1 !important;
+    filter: drop-shadow(0 0 3px rgba(34, 197, 94, 0.6));
+}
+
+html body nav.next-sidebar .next-driver-listing .driver-nav-item .next-nav-item-icon-container svg.driver-status-dot.driver-status-offline,
+html body nav.next-sidebar .next-driver-listing .driver-nav-item:hover .next-nav-item-icon-container svg.driver-status-dot.driver-status-offline,
+html body nav.next-sidebar .next-driver-listing .driver-nav-item.active .next-nav-item-icon-container svg.driver-status-dot.driver-status-offline {
+    color: #64748B !important;
+    opacity: 0.7 !important;
+    filter: none;
+}
